@@ -1,12 +1,13 @@
 ---
 title: "CI とホスティング"
-description: "Cloudflare Workers Static Assets での本番公開の構成と、まだ有効化していない公開を始めるための手順。"
+description: "Cloudflare Workers Static Assets での本番公開の構成と、公開の仕組み・停止と再開の方法。"
 sidebar_position: 6
 ---
 
-:::note[本番公開は無効です]
-`https://zudo-led-block.zudolab.dev/` への公開はまだ有効化していません。Cloudflare のリソース・DNS・証明書・リポジトリ変数・シークレットは作成していません。
-リポジトリ変数 `CLOUDFLARE_DEPLOY_ENABLED` が **ちょうど `true`** になるまで、`main` にマージしても公開されません。
+:::note[本番公開は有効です]
+このサイトは `https://zudo-led-block.zudolab.dev/` で公開しています。オーナーがリポジトリ変数 `CLOUDFLARE_DEPLOY_ENABLED` を `true` にし、2026-11-28 の `CI` 手動実行 ([run #233](https://github.com/Takazudo/zudo-led-block/actions/runs/46184130492)) で最初の公開をしました。
+変数が **ちょうど `true`** の間は、`main` への push (PR のマージを含む) ごとに、検証ジョブがすべて成功したリビジョンが自動で公開されます。公開を止めるときは変数を `false` にします ([公開の停止と再開](#公開の停止と再開))。
+サイトが公開されていることや CI が成功していることは、電子回路・製造の承認ではありません。
 :::
 
 ## 構成
@@ -42,12 +43,15 @@ pnpm cf:dry-run       # cf deploy --prebuilt --dry-run (アップロードしな
   - ref が `refs/heads/main`、イベントが `push` または `workflow_dispatch`
   - リポジトリ変数 `CLOUDFLARE_DEPLOY_ENABLED` が `true`
   - 同じリビジョンの検証ジョブがすべて成功
+- 現在は変数が `true` なので、`main` への push ごとに `Deploy gate` が「ENABLED」と表示し、`Production deploy` が公開します。PR の CI では公開しません。
 - 条件を満たさないときは、`Deploy gate` ジョブが「DISABLED / SKIPPED」と表示します。「デプロイした」とは表示しません。
 - 検証ジョブが失敗したときも `Deploy gate` は実行され、「SKIPPED: validation did not succeed」と表示します。
 - `vars.CLOUDFLARE_DEPLOY_ENABLED` は組織 (Organization) 変数も参照します。同名の組織変数を `true` にしないでください。リポジトリ変数だけで管理します。
 - シークレットは有効な公開ジョブの手順にだけ渡します。足りなければ値を出力せずに失敗します。本番の公開は同時に 1 つだけ実行します。
 
-## 有効化の手順 (ユーザーが行う作業)
+## 公開の設定 (オーナーが行った作業)
+
+以下は最初の公開までに行った手順の記録です。トークンの差し替えや、別のアカウント・ドメインで公開し直すときにも使います。
 
 ### 1. Cloudflare 側の確認
 
@@ -74,7 +78,7 @@ Cloudflare ダッシュボードで API トークンを作ります。少なく�
 |---|---|---|
 | `CLOUDFLARE_API_TOKEN` | シークレット (リポジトリ、または `production` 環境) | 上の API トークン |
 | `CLOUDFLARE_ACCOUNT_ID` | シークレット (リポジトリ、または `production` 環境) | `zudolab.dev` を持つアカウントの ID |
-| `CLOUDFLARE_DEPLOY_ENABLED` | **変数** (リポジトリ) | 公開を始めるときに `true`。未設定や `false` は無効 |
+| `CLOUDFLARE_DEPLOY_ENABLED` | **変数** (リポジトリ) | 現在 `true` (公開中)。未設定や `false` は無効 |
 
 公開ジョブは GitHub の `production` 環境を使います。保護ルール (承認者など) を付けたい場合は、その環境に設定してください。
 
@@ -95,4 +99,10 @@ curl -sI https://zudo-led-block.zudolab.dev/a5/deliverables/light_block_A5_engin
 ```
 
 ブラウザで日本語のナビゲーション・検索・画像・ダウンロードを確認し、`workers.dev` の URL が無効であることも確認します。
-公開を止めるときは変数を `false` にします (公開済みの Worker は残るので、削除はダッシュボードで行います)。
+
+## 公開の停止と再開
+
+- **止める**: リポジトリ変数 `CLOUDFLARE_DEPLOY_ENABLED` を `false` にします (または削除します)。以降の `main` への push は公開されず、`Deploy gate` が「DISABLED / SKIPPED」と表示します。
+- 変数を `false` にしても、公開済みの Worker とサイトは残ります。サイト自体を取り下げるときは、Cloudflare のダッシュボードで Worker またはカスタムドメインを削除します。
+- **再開する**: 変数を `true` に戻し、`main` に push するか `CI` ワークフローを `main` で手動実行します。
+
