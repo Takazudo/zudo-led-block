@@ -2,6 +2,8 @@
 import argparse
 import json
 import math
+import struct
+from functools import lru_cache
 from html import escape
 from pathlib import Path
 
@@ -13,17 +15,41 @@ COLORS = dict(board="#267e76", pin="#ad741c", plug="#7367a2", wire="#a44934",
               guide="#41659b", tool="#668795", land="#ab752c", mark="#fff", housing="#384458")
 
 
+RETIRED = {"spine_PETG","controller_PicoBlade_mated","adapter_to_controller_power",
+               "power_adapter_pcb_A5","adapter_C5665_keyed_header","adapter_PicoBlade_mated",
+               "IDC_socket_REFERENCE_overlap6","IDC_ribbon_R3_side_exit_SCENARIO",
+               "top_cap_spacer_A7","top_cap_screw_A7","M2_post_nut_top"}
+
+
 def validate(c):
     ext, j5 = c["external_from_red"], c["j5"]
     if ext != ["-12V", "GND", "GND", "GND", "+12V"] or j5 != ["+12V", "GND", "-12V"]:
         raise ValueError("端子配列")
+    h = c["header"]
+    if not h["square"]*math.sqrt(2) < h["hole"] < h["pad_design_diameter"] < h["pitch"]:
+        raise ValueError("ピン・穴・パッド")
     contacts = []
     for i, w in enumerate(c["wires"], 1):
-        if w["j5"] != i or w["net"] != j5[i-1] or any(ext[k-1] != w["net"] for k in w["external"]):
+        if w["land"] != ["L+","L0","L−"][i-1] or w["j5"] != i or w["net"] != j5[i-1] or any(ext[k-1] != w["net"] for k in w["external"]):
             raise ValueError("ランド導通")
         contacts.extend(w["external"])
     if sorted(contacts) != list(range(1, 6)):
         raise ValueError("入力接点数")
+
+
+def rounded_route(points, radius=1.5):
+    """Sample quarter-circle bends; limit tangent setbacks on short segments."""
+    result = [points[0]]
+    for a,b,c in zip(points,points[1:],points[2:]):
+        incoming, outgoing = math.dist(a,b), math.dist(b,c)
+        r = min(radius,incoming/2,outgoing/2)
+        u = [(m-n)/incoming for m,n in zip(b,a)]
+        v = [(m-n)/outgoing for m,n in zip(c,b)]
+        for step in range(9):
+            angle = math.pi/2*step/8
+            result.append(tuple(b[k]+r*((math.sin(angle)-1)*u[k]+
+                                        (1-math.cos(angle))*v[k]) for k in range(3)))
+    return result + [points[-1]]
 
 
 def model(c, row):
@@ -49,7 +75,8 @@ def model(c, row):
     if row == "leaf":
         return shapes,lengths
     box("右LED基板","board",7.5,22.5,19.4,.8,82.5,9)
-    box("ジャック基板・上端Y24","board",3.65,24,.2,.8,87.4,16.2)
+    box("ジャック基板延長","board",3.65,24,.2,.8,24.5,16.2)
+    box("旧ジャック基板","board",3.65,48.5,.2,.8,62.9,16.2)
     center = axis + (-1 if row=="outer" else 1)*p/2
     box("IDC 10P 参考外装","plug",center-3.5,56.31,face,7,17.38,6.9)
     for column in (-1,1):
@@ -57,7 +84,13 @@ def model(c, row):
             box(f"IDC 接点 {contact+1}", "pin",center+column*p/2-.32,65+(contact-2)*p-.32,face+6.89,.64,.64,.03)
     box("赤線側","mark",center-3.45,56.4,face+6.9,6.9,.5,.02)
     box("リボン直出し仮定","wire",center-3,58.65,face+6.92,6,12.7,10)
-    box("上支持・前面から上キャップ","guide",6.3,19.2,0,2.3,2.6,19)
+    # Four rails leave a through opening around the installed M2 head/nut.
+    for x in (4.25,9.95):
+        box("上支持・縦壁","guide",x,17.4,0,.7,6.2,17)
+    for y in (17.4,23.0):
+        box("上支持・横壁","guide",4.95,y,0,5,.6,17)
+    box("上支持・上キャップ受け","guide",4.25,18.1,17,.7,3.7,2)
+    box("上支持・延長基板端受け","guide",3.45,23.6,.2,3.5,.4,2.6)
     box("下支持・スイッチ外側","guide",8,112.3,0,2.9,3.6,16.3)
     box("下支持・基板端受け","guide",3.65,111.4,.2,5.5,2.6,1)
     box("スイッチ工具空間","tool",4.45,109.95,3.85,1.9,19.05,6.3)
@@ -83,6 +116,7 @@ def model(c, row):
         top = 12-i*1.45
         points = [(6.55,ly,lane),(lane_x,ly,lane),(lane_x,top,lane),
                   (lane_x,top,z),(jaxis,top,z),(jaxis,end,z)]
+        points = rounded_route(points)
         lengths.append(round(sum(math.dist(a,b) for a,b in zip(points,points[1:])),2))
         for a,b in zip(points,points[1:]):
             lo = [min(m,n)-.45 for m,n in zip(a,b)]
@@ -93,6 +127,34 @@ def model(c, row):
 
 def intersects(a,b):
     return all(min(m,n)-max(x,y)>1e-6 for m,n,x,y in zip(a[3],b[3],a[2],b[2]))
+
+
+@lru_cache(maxsize=1)
+def sh4_triangles():
+    """Bounds of each triangle from the unchanged CAD-exported SH4 solid."""
+    path = ENG / "mechanical/exports/3hp/zudo_led_block_A7_3hp_assembled.glb"
+    with path.open("rb") as stream:
+        stream.seek(12)
+        length, _ = struct.unpack("<II",stream.read(8))
+        doc = json.loads(stream.read(length))
+        stream.read(8)
+        buf = stream.read()
+    def read(index):
+        accessor = doc["accessors"][index]
+        view = doc["bufferViews"][accessor["bufferView"]]
+        fmt = "<"+{5126:"f",5123:"H",5125:"I"}[accessor["componentType"]]*{"VEC3":3,"SCALAR":1}[accessor["type"]]
+        offset = view.get("byteOffset",0)+accessor.get("byteOffset",0)
+        stride = view.get("byteStride",struct.calcsize(fmt))
+        return [struct.unpack_from(fmt,buf,offset+i*stride) for i in range(accessor["count"])]
+    node = next(n for n in doc["nodes"] if n["name"]=="controller_to_left_leaf_sh4")
+    triangles = []
+    for primitive in doc["meshes"][node["mesh"]]["primitives"]:
+        vertices = read(primitive["attributes"]["POSITION"])
+        indices = read(primitive["indices"])
+        for i in range(0,len(indices),3):
+            xyz = list(zip(*(vertices[k[0]] for k in indices[i:i+3])))
+            triangles.append(("SH4","wire",list(map(min,xyz)),list(map(max,xyz))))
+    return triangles
 
 
 def geometry_check(shapes):
@@ -107,21 +169,26 @@ def geometry_check(shapes):
                 raise ValueError(f"{part[0]} × {obstacle[0]}")
     # The union of each exported solid is contained in its CAD bounding box.
     # Disjoint boxes give a conservative no-contact result for these additions.
-    retired = {"spine_PETG","controller_PicoBlade_mated","adapter_to_controller_power",
-               "power_adapter_pcb_A5","adapter_C5665_keyed_header","adapter_PicoBlade_mated",
-               "IDC_socket_REFERENCE_overlap6","IDC_ribbon_R3_side_exit_SCENARIO",
-               "top_cap_spacer_A7","top_cap_screw_A7","M2_post_nut_top"}
-    additions = [p for p in shapes if p[1] in {"pin","housing","wire","plug","land"} or p[0]=="左張出し"]
+    additions = [p for p in shapes if p[1] in {"pin","housing","wire","plug","land","guide"} or p[0] in {"左張出し","ジャック基板延長"}]
     for addition in additions:
         for base in data["parts"]:
-            if base["part"] in retired or base["part"].endswith("_60.8"):
+            if base["part"] in RETIRED or base["part"].endswith("_60.8"):
                 continue
             if intersects(addition,(base["part"],"",base["bbox_min"],base["bbox_max"])):
+                if base["part"]=="controller_to_left_leaf_sh4" and not any(intersects(addition,t) for t in sh4_triangles()):
+                    continue
                 raise ValueError(f"{addition[0]} × {base['part']}")
     for i, a in enumerate(shapes):
         for b in shapes[i+1:]:
             if a[0] == b[0] or not intersects(a,b):
                 continue
+            if {a[1],b[1]} & {"wire"} and {a[1],b[1]} & {"housing","pin","plug"}:
+                housing,wire = (b,a) if a[1]=="wire" else (a,b)
+                if housing[0].endswith("メス外装") and housing[0].split()[0]==wire[0].split()[0]:
+                    continue
+                if housing[0]=="IDC 10P 参考外装" and wire[0]=="リボン直出し仮定":
+                    continue
+                raise ValueError(f"{a[0]} × {b[0]}")
             if (a[1]==b[1]=="wire" or
                 ("guide" in (a[1],b[1]) and any(k in {"wire","housing","plug","pin","tool"} for k in (a[1],b[1])))):
                 raise ValueError(f"{a[0]} × {b[0]}")
@@ -130,27 +197,73 @@ def geometry_check(shapes):
         raise ValueError("下支持 × 操作工具")
 
 
+def insertion_check(parts):
+    """Test the whole axial translation of the reference IDC and loose J5 ends."""
+    for name, kind, lo, hi in parts:
+        if name == "IDC 10P 参考外装":
+            sweep = (name+" 挿抜", kind, lo, (hi[0], hi[1], hi[2]+20))
+        elif name.endswith("メス外装"):
+            sweep = (name+" 挿抜",kind,(lo[0],lo[1]-10,lo[2]),hi)
+        else:
+            continue
+        # The moving connector's own wires and mating pins travel/engage by design.
+        fixed = [p for p in parts if p[1] in {"guide","tool","board"}]
+        geometry_check(fixed+[sweep])
+        if any(intersects(sweep,p) for p in fixed):
+            raise ValueError(name+" 挿抜経路")
+
+
+def detail(parts):
+    """Oblique projection of the power input. Each face uses the same CAD solid."""
+    faces = []
+    for name,kind,lo,hi in parts:
+        if not (56 <= lo[1] <= 80 and kind in {"board","land","pin","housing","plug","mark"}):
+            continue
+        x,y,z = lo
+        X,Y,Z = hi
+        visible = [[(x,y,z),(x,Y,z),(x,Y,Z),(x,y,Z)],
+                   [(x,y,Z),(X,y,Z),(X,Y,Z),(x,Y,Z)],
+                   [(x,y,z),(X,y,z),(X,y,Z),(x,y,Z)]]
+        for face in visible:
+            projected = " ".join(f"{a+.7*c:.2f},{b-.22*c+.25*a:.2f}" for a,b,c in face)
+            depth = sum(-a-b+c for a,b,c in face)/4
+            faces.append((depth,f'<polygon points="{projected}" fill="{COLORS[kind]}" stroke="#25332f" stroke-width=".08"><title>{escape(name)}</title></polygon>'))
+    return '<svg role="img" aria-label="5P入力の斜視図" viewBox="19 45 26 34">'+''.join(face for _,face in sorted(faces))+'</svg>'
+
+
 def projection(parts, axes, limits):
     a,b = axes
     x,y,w,h = limits
     out = [f'<svg role="img" aria-label="名目形状の投影" viewBox="{x} {y} {w} {h}">']
     for name,kind,lo,hi in parts:
         out.append(f'<rect x="{lo[a]}" y="{lo[b]}" width="{hi[a]-lo[a]}" height="{hi[b]-lo[b]}" fill="{COLORS[kind]}" opacity=".8"><title>{escape(name)}</title></rect>')
+    if axes==(2,1):
+        out.append('<text x="29.45" y="59" fill="white" font-size=".65" transform="rotate(90 29.45 59)">RED STRIPE −12V</text>')
     return ''.join(out)+'</svg>'
 
 
 def render(c):
     views = []
+    verification = json.loads((ENG/"mechanical/exports/3hp/verification.json").read_text())
+    scene = {"colors":COLORS,"retired":sorted(RETIRED),
+             "nodes":[p["part"] for p in verification["parts"]],"modes":{}}
     for mode,label in [('leaf','左LED基板単体'),('outer','外側列'),('inner','内側列')]:
         parts,lengths = model(c,mode)
         geometry_check(parts)
-        views.append(f'<section id="{mode}"><h2>{label}</h2><p>側面（右がラック奥） ／ 背面（上が赤線側）</p><div>'+
-                     projection(parts,(2,1),(-2,8,56,123))+projection(parts,(0,1),(-1,54,17,29))+
+        insertion_check(parts)
+        scene["modes"][mode] = parts
+        views.append(f'<section id="{mode}"><h2>{label}</h2><p>側面（右がラック奥）／ 背面（上が赤線側）／ 5P斜視</p><div>'+
+                     projection(parts,(2,1),(-2,8,56,123))+projection(parts,(0,1),(-1,54,17,29))+detail(parts)+
                      '</div><p>'+escape(c["mark"])+'　白線をIDCの赤線に合わせる。</p></section>')
     return """<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>R5D 電源の比較</title>
-<style>body{max-width:55rem;margin:auto;padding:1rem;color:#203a38;background:#faf9f4;font:1rem/1.55 system-ui}section div{display:flex;height:29rem;background:#efeee7}svg{width:50%;height:100%}button{padding:.7rem;margin:.2rem}button[aria-pressed=true]{background:#254f49;color:white}</style>
-<a href="./">A7 組立プレビュー</a><h1>左LED基板から給電する3HP候補</h1><p>R5D・デジタル設計候補。緑は基板、金は端子、紫はIDC、赤茶は線、青は支持。背面は5P周辺を拡大。</p>""" + ''.join(f'<button data-view="{mode}">{name}</button>' for mode,name in [('leaf','左LED基板単体'),('outer','10P 外側列'),('inner','10P 内側列')])+''.join(views)+f'<p>J5 は上向き、1＝+12 V、2＝GND、3＝−12 V。3本の経路中心線長（mm）は {lengths}。線径0.9 mmを仮定した直交経路。曲げ半径と端末余長は実測待ち。</p>'+"""
-<script>const buttons=document.querySelectorAll('button');function show(id){for(const s of document.querySelectorAll('section'))s.hidden=s.id!==id;for(const b of buttons)b.setAttribute('aria-pressed',String(b.dataset.view===id))}for(const b of buttons)b.onclick=()=>show(b.dataset.view);show('leaf')</script></html>
+<style>body{max-width:55rem;margin:auto;padding:1rem;color:#203a38;background:#faf9f4;font:1rem/1.55 system-ui}section div{display:flex;height:29rem;background:#efeee7}svg{width:33.33%;height:100%}button{padding:.7rem;margin:.2rem}button[aria-pressed=true]{background:#254f49;color:white}</style>
+<a href="./">A7 組立プレビュー</a><h1>左LED基板から給電する3HP候補</h1><p>R5D・デジタル設計候補。緑は基板、金は端子、紫はIDC、赤茶は線、青は支持。背面は5P周辺を拡大。</p>""" + ''.join(f'<button data-view="{mode}">{name}</button>' for mode,name in [('leaf','左LED基板単体'),('outer','10P 外側列'),('inner','10P 内側列')])+''.join(views)+f'<p>J5 は上向き、1＝+12 V、2＝GND、3＝−12 V。3本の経路中心線長（mm）は {lengths}。線径0.9 mm、曲げ半径は最大1.5 mmの仮定。手持ち線材の許容半径と端末余長は実測待ち。</p>'+"""
+<button id="start3d">実モデルで回転・拡大</button><div id="model3d" style="height:min(70vh,40rem)" hidden></div><p role="status" id="state"></p>
+<script type="application/json" id="solids">""" + json.dumps(scene,ensure_ascii=False,separators=(',',':')) + """</script>
+<script>let active='leaf',update;const buttons=document.querySelectorAll('button[data-view]');function show(id){active=id;if(update)update(id);for(const s of document.querySelectorAll('section'))s.hidden=s.id!==id;for(const b of buttons)b.setAttribute('aria-pressed',String(b.dataset.view===id))}for(const b of buttons)b.onclick=()=>show(b.dataset.view);show('leaf');
+const start=document.getElementById('start3d'),host=document.getElementById('model3d'),statusText=document.getElementById('state');
+start.onclick=async()=>{start.disabled=true;host.hidden=false;statusText.textContent='読み込み中';try{const {openLeafPower}=await import('./scene.js');update=await openLeafPower(host,JSON.parse(document.getElementById('solids').textContent),()=>active);statusText.textContent='3D表示中。ドラッグで回転、ホイールで拡大。'}catch{host.hidden=true;start.disabled=false;statusText.textContent='3Dを読み込めません。上の投影図で確認できます。'}};
+</script></html>
 """
 
 

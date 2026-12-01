@@ -28,6 +28,20 @@ try {
   await page.addInitScript(() => { window.__frames = 0; const original = window.requestAnimationFrame; window.requestAnimationFrame = (callback) => original.call(window, (t) => { window.__frames++; callback(t); }); });
   await page.goto(base+'/a7-preview/');
   assert.equal(await page.locator('canvas').count(),0);assert.equal(models.length,0);
+  await page.getByRole('link',{name:'R5D 左LED基板5P・内部3Pの比較を見る'}).click();
+  for (const view of ['leaf','outer','inner']) {
+    await page.locator(`button[data-view="${view}"]`).click();
+    assert.equal(await page.locator('section:visible').getAttribute('id'),view);
+    assert.equal(await page.locator('section:visible svg').count(),3);
+  }
+  await page.locator('#start3d').click();
+  await page.waitForFunction(()=>document.querySelector('#state').textContent.startsWith('3D表示中'));
+  assert.equal(await page.locator('#model3d canvas').count(),1);
+  const innerView = await page.locator('#model3d canvas').screenshot();
+  await page.locator('button[data-view="leaf"]').click();
+  assert.ok(!innerView.equals(await page.locator('#model3d canvas').screenshot()));
+  await shot(page,`${label}-leaf-power`);
+  await page.goBack();
   await page.locator('#start').click();await ready(page);
   assert.equal(await page.locator('canvas').count(),1);assert.ok(models[0].endsWith('/3hp.glb'));
   assert.ok(await page.locator('#part option').count()>60);

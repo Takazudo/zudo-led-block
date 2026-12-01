@@ -28,7 +28,7 @@
     "cf:check-output": "python3 scripts/check_cf_output.py doc/.cloudflare/output/v0",
     "preview:generate": "python3 scripts/a7_preview.py generate && python3 scripts/a5_site.py generate",
     "preview:build": "python3 scripts/a7_preview.py sync && node scripts/build-a7-preview.mjs",
-    "preview:check": "python3 scripts/a7_preview.py check && python3 -m unittest scripts/tests/test_a7_preview.py"
+    "preview:check": "python3 scripts/a7_preview.py check && python3 -m unittest scripts/tests/test_a7_preview.py scripts/tests/test_a7_leaf_power.py"
   },
   "devDependencies": {
     "@takazudo/zudo-circuit-doc": "0.3.0",
