@@ -273,7 +273,7 @@ def projection(parts, axes, limits):
 def render(c):
     views = []
     verification = json.loads((ENG/"mechanical/exports/3hp/verification.json").read_text())
-    scene = {"colors":COLORS,"retired":sorted(RETIRED),
+    scene = {"hole":c["header"]["hole"],"pad":c["header"]["pad_design_diameter"],"colors":COLORS,"retired":sorted(RETIRED),
              "nodes":[p["part"] for p in verification["parts"]],"modes":{}}
     for mode,label in [('leaf','左LED基板単体'),('outer','外側列'),('inner','内側列')]:
         parts,lengths = model(c,mode)

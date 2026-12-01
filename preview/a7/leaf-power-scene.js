@@ -40,6 +40,33 @@ export async function openLeafPower(host, data, getMode) {
         color:data.colors[kind],transparent:['plug','tool'].includes(kind),
         opacity:kind==='tool'?.24:kind==='plug'?.48:1
       });
+      if (name === '左張出し' || name === 'ジャック基板延長') {
+        const outline = new T.Shape();
+        outline.moveTo(a[1],a[2]);
+        outline.lineTo(b[1],a[2]);
+        outline.lineTo(b[1],b[2]);
+        outline.lineTo(a[1],b[2]);
+        outline.closePath();
+        const holes = parts.filter(([label])=>label.endsWith(' 脚'));
+        for (const [, ,lo,hi] of holes) {
+          const y=(lo[1]+hi[1])/2,z=(lo[2]+hi[2])/2;
+          if (y<=a[1] || y>=b[1] || z<=a[2] || z>=b[2]) continue;
+          const path=new T.Path();
+          path.absarc(y,z,data.hole/2,0,2*Math.PI,true);
+          outline.holes.push(path);
+          const ring=new T.Mesh(new T.RingGeometry(data.hole/2,data.pad/2,28),materials.land ??= new T.MeshStandardMaterial({color:data.colors.land,side:T.DoubleSide}));
+          ring.rotation.y=Math.PI/2;
+          ring.position.set(b[0]+.005,y,z);
+          group.add(ring);
+        }
+        const board = new T.Mesh(new T.ExtrudeGeometry(outline,{
+          depth:b[0]-a[0],bevelEnabled:false,curveSegments:16
+        }),materials.board);
+        board.quaternion.setFromAxisAngle(new T.Vector3(1,1,1).normalize(),2*Math.PI/3);
+        board.position.x=a[0];
+        group.add(board);
+        continue;
+      }
       const mesh = new T.Mesh(cube,materials[kind]);
       mesh.position.fromArray(a.map((v,i)=>(v+b[i])/2));
       mesh.scale.fromArray(a.map((v,i)=>b[i]-v));
