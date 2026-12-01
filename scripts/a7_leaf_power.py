@@ -52,6 +52,28 @@ def rounded_route(points, radius=1.5):
     return result + [points[-1]]
 
 
+@lru_cache(maxsize=1)
+def protection_diode_envelopes():
+    """Use placed PCB courtyards; 1.5 mm above F copper is a study allowance."""
+    if __package__:
+        from .a7_jlc_package import board_facts
+    else:
+        from a7_jlc_package import board_facts
+    board = ENG/"electronics/r5d/controller/controller.kicad_pcb"
+    diodes = []
+    for fp in board_facts(board)["footprints"]:
+        if fp["ref"] not in ("D1","D2"):
+            continue
+        if fp["layer"] != "F.Cu" or not fp["courtyard"]:
+            raise ValueError("D1/D2 placement or courtyard changed")
+        zs,ys=zip(*fp["courtyard"])
+        diodes.append((fp["ref"]+" 保護ダイオード","housing",4.45,
+                       min(ys)+48.5,min(zs)+.2,1.5,max(ys)-min(ys),max(zs)-min(zs)))
+    if len(diodes)!=2:
+        raise ValueError("Missing protection diodes")
+    return diodes
+
+
 def model(c, row):
     shapes = []
     lengths = []
@@ -105,6 +127,8 @@ def model(c, row):
     box("ガイド左爪","guide",5.35,76,29.05,1.1,6,1.3)
     box("絶縁ガイド軸方向キー","guide",5.35,76.25,29.25,3.3,.5,.85)
     box("ガイド連結","guide",5.35,81,29.05,3.3,1,1.3)
+    for envelope in protection_diode_envelopes():
+        box(*envelope)
     jface = 35-h["bend_to_body"]-h["body_depth"]
     jaxis = 3.65-h["body_height"]/2
     box("J5 3P 絶縁体","housing",1.15,jface,5-p/2,2.5,h["body_depth"],3*p)
@@ -288,7 +312,7 @@ def render(c):
     return """<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>R5D 電源の比較</title>
 <style>body{max-width:55rem;margin:auto;padding:1rem;color:#203a38;background:#faf9f4;font:1rem/1.55 system-ui}section div{display:flex;height:29rem;background:#efeee7}svg{width:33.33%;height:100%}button{padding:.7rem;margin:.2rem}button[aria-pressed=true]{background:#254f49;color:white}</style>
 <a href="./">A7 組立プレビュー</a><h1>左LED基板から給電する3HP候補</h1><p>R5D・デジタル設計候補。緑は基板、金は端子、紫はIDC、赤茶は線、青は支持。背面は5P周辺を拡大。</p>""" + ''.join(f'<button data-view="{mode}">{name}</button>' for mode,name in [('leaf','左LED基板単体'),('outer','10P 外側列'),('inner','10P 内側列')])+''.join(views)+f'<p>J5 は上向き、1＝+12 V、2＝GND、3＝−12 V。3本の経路中心線長（mm）は {lengths}。線径0.9 mm、曲げ半径は最大1.5 mmの仮定。手持ち線材の許容半径と端末余長は実測待ち。</p>'+"""
-<button id="start3d">実モデルで回転・拡大</button><div id="model3d" style="height:min(70vh,40rem)" hidden></div><p role="status" id="state"></p>
+<p><a href="./r5d-boards.svg">KiCad基板3枚の配線図を開く</a></p><button id="start3d">実モデルで回転・拡大</button><div id="model3d" style="height:min(70vh,40rem)" hidden></div><p role="status" id="state"></p>
 <script type="application/json" id="solids">""" + json.dumps(scene,ensure_ascii=False,separators=(',',':')) + """</script>
 <script>let active='leaf',update;const buttons=document.querySelectorAll('button[data-view]');function show(id){active=id;if(update)update(id);for(const s of document.querySelectorAll('section'))s.hidden=s.id!==id;for(const b of buttons)b.setAttribute('aria-pressed',String(b.dataset.view===id))}for(const b of buttons)b.onclick=()=>show(b.dataset.view);show('leaf');
 const start=document.getElementById('start3d'),host=document.getElementById('model3d'),statusText=document.getElementById('state');

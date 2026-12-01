@@ -1,0 +1,124 @@
+"""Read-only R5D review inside the repository's digest-pinned KiCad container.
+
+Run only the netlist export, connectivity extraction, and independent pin
+comparison documented in engineering/a7/electronics/r5d/README.md.
+"""
+import hashlib
+import json
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+from a7_jlc_package import parse_sexp, kids, kid, nums
+from native_gate.evaluate import independent_parity, parse_netlist
+from native_gate.inner import board_facts
+
+BASE = Path(__file__).resolve().parents[1] / "engineering/a7/electronics/r5d"
+
+
+def digest(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def power_interface(name, facts, pcb_tree):
+    """Cross-check actual pad coordinates and drill with the assembly datum."""
+    if name=="right":
+        return ["right board has an external port"] if "J3" in facts["pad_nets"] else []
+    ref = "J3" if name=="left" else "J5"
+    component = next(fp for fp in facts["geometry"]["footprints"] if fp["ref"]==ref)
+    expected = ([(-2.1,37.42+i*2.54) for i in range(5)] if name=="left"
+                else [(9.88-i*2.54,-13.5) for i in range(3)])
+    nets = (["-12V_RAW","GND","GND","GND","+12V_RAW"] if name=="left"
+            else ["+12V_RAW","GND","-12V_RAW"])
+    side = "F" if name=="left" else "B"
+    errors = []
+    if component["side"]!=side or len(component["pads"])!=len(expected):
+        errors.append(ref+" side or pad count")
+    for number, net, x, y in component["pads"]:
+        i = int(number)-1
+        if not 0<=i<len(expected) or net.lstrip("/")!=nets[i] or any(
+                abs(a-b)>1e-4 for a,b in zip((x,y),expected[i])):
+            errors.append(ref+"."+number+" geometry or net")
+    fp = next(f for f in kids(pcb_tree,"footprint") if any(
+        p[1:3]==["Reference",ref] for p in kids(f,"property")))
+    for pad in kids(fp,"pad"):
+        if nums(kid(pad,"drill")) != [1.02] or nums(kid(pad,"size")) != [1.8,1.8]:
+            errors.append(ref+"."+pad[1]+" drill or pad diameter")
+    if name=="left":
+        for i,net in enumerate(("+12V_RAW","GND","-12V_RAW"),1):
+            if facts["pad_nets"].get(f"TP{i}",{}).get("1","").lstrip("/")!=net:
+                errors.append(f"TP{i} continuity contract")
+    return errors
+
+
+def check(name,out):
+    prefix=BASE/name/name
+    board=prefix.with_suffix(".kicad_pcb")
+    sch=prefix.with_suffix(".kicad_sch")
+    before=(digest(board),digest(sch))
+    xml=out/(name+".xml")
+    subprocess.run(["kicad-cli","sch","export","netlist","--format","kicadxml","-o",str(xml),str(sch)],check=True,stdout=sys.stderr)
+    erc_file=out/(name+"-erc.json")
+    erc=subprocess.run(["kicad-cli","sch","erc","--format","json","--severity-all",
+                        "--exit-code-violations","-o",str(erc_file),str(sch)],stdout=sys.stderr)
+    if erc.returncode not in (0,5):
+        raise RuntimeError(f"{name} ERC exit {erc.returncode}")
+    erc_items=[v for sheet in json.loads(erc_file.read_text())["sheets"] for v in sheet["violations"]]
+    components,pins=parse_netlist(xml)
+    facts=board_facts(board)
+    errors=independent_parity(components,pins,facts,set())
+    errors.extend("ERC "+v["type"]+": "+v["description"] for v in erc_items)
+    sch_tree=parse_sexp(sch.read_text())
+    sch_ids={}
+    for symbol in kids(sch_tree,"symbol"):
+        props={p[1]:p[2] for p in kids(symbol,"property")}
+        sch_ids[props["Reference"]]=kid(symbol,"uuid")[1]
+    pcb_tree=parse_sexp(board.read_text())
+    errors.extend(power_interface(name,facts,pcb_tree))
+    for fp in kids(pcb_tree,"footprint"):
+        props={p[1]:p[2] for p in kids(fp,"property")}
+        ref=props["Reference"]
+        if ref in components:
+            if fp[1]!=components[ref]["footprint"]:
+                errors.append(ref+" footprint identity differs")
+            path=kid(fp,"path")
+            if not path or path[1].split("/")[-1]!=sch_ids.get(ref):
+                errors.append(ref+" schematic UUID differs")
+    if facts["unconnected_pcbnew"]:
+        errors.append(f'{facts["unconnected_pcbnew"]} unconnected items')
+    control=None
+    if name=="left":
+        # Remove only the raw negative transition in an in-memory board copy.
+        import pcbnew
+        isolated=pcbnew.LoadBoard(str(board))
+        vias=[t for t in isolated.GetTracks() if t.GetClass()=="PCB_VIA" and
+              t.GetNetname().lstrip("/")== "-12V_RAW"]
+        if len(vias)!=1:
+            errors.append("negative control expected exactly one negative rail via")
+        else:
+            isolated.Remove(vias[0])
+            isolated.BuildConnectivity()
+            control=isolated.GetConnectivity().GetUnconnectedCount(True)
+            if not control:
+                errors.append("removed negative via did not break connectivity")
+    if (digest(board),digest(sch))!=before:
+        errors.append("source hash changed")
+    return {"board":name,"pcb_sha256":before[0],"schematic_sha256":before[1],
+            "footprints":facts["footprint_count"],"tracks":facts["track_count"],"vias":facts["via_count"],
+            "unconnected":facts["unconnected_pcbnew"],"pad_nets_checked":len(pins),
+            "erc_violations":len(erc_items),"removed_via_control_unconnected":control,
+            "stack_mm":facts["geometry"]["thickness_mm"],"errors":errors}
+
+
+def main():
+    if subprocess.check_output(["kicad-cli","version"],text=True).strip()!="10.0.8":
+        raise SystemExit("Expected KiCad 10.0.8")
+    with tempfile.TemporaryDirectory() as tmp:
+        results=[check(name,Path(tmp)) for name in ("left","right","controller")]
+    print(json.dumps(results,ensure_ascii=False,indent=2))
+    return int(any(item["errors"] for item in results))
+
+
+if __name__=="__main__":
+    sys.exit(main())

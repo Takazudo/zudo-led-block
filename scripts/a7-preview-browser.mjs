@@ -29,6 +29,12 @@ try {
   await page.goto(base+'/a7-preview/');
   assert.equal(await page.locator('canvas').count(),0);assert.equal(models.length,0);
   await page.getByRole('link',{name:'R5D 左LED基板5P・内部3Pの比較を見る'}).click();
+  await page.getByRole('link',{name:'KiCad基板3枚の配線図を開く'}).click();
+  const boardGroups = page.locator('svg > g > svg');
+  assert.equal(await boardGroups.count(),3);
+  for (const drawing of await boardGroups.all()) assert.ok(await drawing.locator('path').count()>50);
+  await shot(page,`${label}-r5d-copper`);
+  await page.goBack();
   for (const view of ['leaf','outer','inner']) {
     await page.locator(`button[data-view="${view}"]`).click();
     assert.equal(await page.locator('section:visible').getAttribute('id'),view);

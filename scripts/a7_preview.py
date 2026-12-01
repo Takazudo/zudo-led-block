@@ -71,16 +71,23 @@ def make_manifest():
             'groups': s['groups'], 'variants': variants}
 
 def publication_assets():
-    names = [f['target'] for f in selection()['files']] + ['manifest.json','index.html','leaf-power.html','viewer.css','boot.js','scene.js','THREE-LICENSE.txt']
+    names = [f['target'] for f in selection()['files']] + ['manifest.json','index.html','leaf-power.html','r5d-boards.svg','viewer.css','boot.js','scene.js','THREE-LICENSE.txt']
     return [{'path': 'a7-preview/' + name, 'reason': 'A7 project-owned provisional assembly preview; selected source hashes in scripts/a7_public_selection.json; bundled Three.js MIT notice retained.'} for name in names]
 
 def generate(check=False):
     if __package__:
         from .a7_leaf_power import CONTRACT, OUTPUT, render, validate
+        from . import r5d_board_review
     else:
         from a7_leaf_power import CONTRACT, OUTPUT, render, validate
+        import r5d_board_review
     contract = json.loads(CONTRACT.read_text())
     validate(contract)
+    copper = r5d_board_review.render()
+    if check and copper != r5d_board_review.OUTPUT.read_text():
+        raise ValueError("R5D board SVG drift")
+    if not check:
+        r5d_board_review.OUTPUT.write_text(copper)
     page = render(contract)
     if check and OUTPUT.read_text() != page:
         raise ValueError("R5D preview drift")
@@ -110,7 +117,7 @@ def sync():
                     retired.unlink()
     for f in selection()['files']:
         shutil.copyfile(ROOT / f['source'], PUBLIC / f['target'])
-    for name in ['manifest.json','index.html','leaf-power.html','viewer.css','boot.js']:
+    for name in ['manifest.json','index.html','leaf-power.html','r5d-boards.svg','viewer.css','boot.js']:
         shutil.copyfile(ROOT / 'preview/a7' / name, PUBLIC / name)
 
 def check_dist(dist):
@@ -123,7 +130,7 @@ def check_dist(dist):
     for f in selection()['files']:
         if digest(folder / f['target']) != f['sha256']:
             raise ValueError('Published source mismatch: ' + f['target'])
-    for name in ['manifest.json','index.html','leaf-power.html','viewer.css','boot.js']:
+    for name in ['manifest.json','index.html','leaf-power.html','r5d-boards.svg','viewer.css','boot.js']:
         if digest(folder / name) != digest(ROOT / 'preview/a7' / name):
             raise ValueError('Published viewer mismatch: ' + name)
     for name in ['scene.js','THREE-LICENSE.txt']:
