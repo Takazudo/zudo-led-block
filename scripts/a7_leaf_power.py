@@ -63,7 +63,11 @@ def model(c, row):
     face = hole_z + h["bend_to_body"] + h["body_depth"]
     axis = 6.6 - h["body_height"]/2
     box("左LED基板", "board",6.6,22.5,19.4,.8,82.5,9)
-    box("左張出し","board",6.6,56,28.4,.8,25,5.7)
+    # The lower corner contains an unplated rectangular slot for an insulated
+    # key. The four solids make the void explicit in projections and in 3D.
+    for y,z,dy,dz in ((56,28.4,20.1,5.7),(76.9,28.4,4.1,5.7),
+                       (76.1,28.4,.8,.7),(76.1,30.25,.8,3.85)):
+        box("左張出し","board",6.6,y,z,.8,dy,dz)
     box(c["mark"],"mark",6.54,57.6,29.4,.06,.4,4.5)
     box("5P 絶縁体","housing",4.1,65-2.5*p,32,2.5,5*p,h["body_depth"])
     for n, net in enumerate(c["external_from_red"]):
@@ -96,9 +100,11 @@ def model(c, row):
     box("スイッチ工具空間","tool",4.45,109.95,3.85,1.9,19.05,6.3)
     # Projected guide rail attaches to bottom optical cap. The fork brackets
     # the free board faces at the lower tab corner, with 0.15 mm side play.
-    box("ガイド背骨","guide",7.55,80,29.8,1.1,25,2)
-    box("ガイド左爪","guide",5.35,80,29.8,1.1,2,2)
-    box("ガイド連結","guide",5.35,81,29.8,3.3,1,2)
+    box("ガイド背骨","guide",7.55,76,29.05,1.1,27.8,1.3)
+    box("ガイド・下キャップ受け","guide",7.55,103.8,29.8,1.1,1.2,.55)
+    box("ガイド左爪","guide",5.35,76,29.05,1.1,6,1.3)
+    box("絶縁ガイド軸方向キー","guide",5.35,76.25,29.25,3.3,.5,.85)
+    box("ガイド連結","guide",5.35,81,29.05,3.3,1,1.3)
     jface = 35-h["bend_to_body"]-h["body_depth"]
     jaxis = 3.65-h["body_height"]/2
     box("J5 3P 絶縁体","housing",1.15,jface,5-p/2,2.5,h["body_depth"],3*p)
@@ -197,6 +203,28 @@ def geometry_check(shapes):
         raise ValueError("下支持 × 操作工具")
 
 
+def check_key_and_contacts(parts, mode):
+    tab = [p for p in parts if p[0]=="左張出し"]
+    key = next(p for p in parts if p[0]=="絶縁ガイド軸方向キー")
+    for dz,expected_contact in ((0,False),(-.14,False),(.14,False),(-.16,True),(.16,True)):
+        moved = (key[0],key[1],(*key[2][:2],key[2][2]+dz),(*key[3][:2],key[3][2]+dz))
+        if any(intersects(moved,wall) for wall in tab) != expected_contact:
+            raise ValueError("ガイド軸方向の受け")
+    pins = [p for p in parts if p[0].startswith("5P ") and p[0].endswith("ピン")]
+    contacts = [p for p in parts if p[0].startswith("IDC 接点")]
+    selected = contacts[5:] if mode=="outer" else contacts[:5]
+    for pin,socket in zip(pins,selected,strict=True):
+        if any(abs((pin[2][i]+pin[3][i])-(socket[2][i]+socket[3][i]))>1e-6 for i in (0,1)):
+            raise ValueError("IDC嵌合列とピン中心")
+    if len(pins)!=5 or len(contacts)!=10:
+        raise ValueError("IDC接点数")
+
+
+def cable_map(c,reverse=False,shift=0):
+    source = c["external_from_red"][::-1] if reverse else c["external_from_red"]
+    return [source[i+shift] if 0<=i+shift<len(source) else None for i in range(5)]
+
+
 def insertion_check(parts):
     """Test the whole axial translation of the reference IDC and loose J5 ends."""
     for name, kind, lo, hi in parts:
@@ -251,6 +279,8 @@ def render(c):
         parts,lengths = model(c,mode)
         geometry_check(parts)
         insertion_check(parts)
+        if mode != "leaf":
+            check_key_and_contacts(parts, mode)
         scene["modes"][mode] = parts
         views.append(f'<section id="{mode}"><h2>{label}</h2><p>側面（右がラック奥）／ 背面（上が赤線側）／ 5P斜視</p><div>'+
                      projection(parts,(2,1),(-2,8,56,123))+projection(parts,(0,1),(-1,54,17,29))+detail(parts)+
