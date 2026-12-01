@@ -50,8 +50,11 @@ def pose(fp):
 
 def projected(bounds, board):
     _,_,lo,hi = bounds
-    z0,y0 = ((19.4,22.5) if board=="left" else (.2,48.5))
-    return (*point(lo[2]-z0,lo[1]-y0), *point(hi[2]-z0,hi[1]-y0))
+    if board=="left":
+        return (*point(28.4-hi[2],lo[1]-22.5),*point(28.4-lo[2],hi[1]-22.5))
+    if board == "controller":
+        return (*point(lo[2]-.2,lo[1]-48.5),*point(hi[2]-.2,hi[1]-48.5))
+    raise ValueError("Missing PCB-to-assembly transform for "+board)
 
 
 def fab_rects(fp, side):
@@ -74,8 +77,15 @@ def check_board(name, board, baseline, shapes):
     outline = edge_lines(baseline)
     by_name = {p[0]:p for p in shapes}
     if name in ("left","right"):
+        extra = {"J3","TP1","TP2","TP3"} if name=="left" else set()
+        require(set(footprints),set(old)|extra,name+" component set")
         for ref,fp in old.items():
-            require(pose(footprints[ref]),pose(fp),name+" inherited "+ref)
+            old_id,layer,at,pads=pose(fp)
+            # Reflect the body centres about u=4.5, preserving real footprint
+            # handedness. Symmetric optical rows/SH4 remain centred at u=4.5.
+            at[0]=9-at[0]
+            require(pose(footprints[ref]),(old_id,layer,at,pads),name+" inherited "+ref)
+        outline={segment((9-a[0],a[1]),(9-b[0],b[1])) for a,b in outline}
         if name == "right":
             require(edges,outline,"right outline")
             return
@@ -89,10 +99,10 @@ def check_board(name, board, baseline, shapes):
         a,b=middle
         require((a[1],a[3]),(b[1],b[3]),"key slot Y bounds")
         hole=perimeter([(a[2],a[1]),(b[0],b[1]),(b[0],b[3]),(a[2],a[3])])
-        outline.remove(segment((x0,0),(x0,82.5)))
+        outline.remove(segment((x1,0),(x1,82.5)))
         outline.update(segment(p,q) for p,q in zip(
-            [(x0,0),(x0,y0),(x1,y0),(x1,y1),(x0,y1)],
-            [(x0,y0),(x1,y0),(x1,y1),(x0,y1),(x0,82.5)]))
+            [(x1,0),(x1,y0),(x0,y0),(x0,y1),(x1,y1)],
+            [(x1,y0),(x0,y0),(x0,y1),(x1,y1),(x1,82.5)]))
         require(edges,outline|hole,"left profile and unplated key slot")
         for i,land in enumerate(("L+","L0","L−"),1):
             fp=footprints[f"TP{i}"]
@@ -112,13 +122,14 @@ def check_board(name, board, baseline, shapes):
         require(edges,perimeter([(x,y),(X,y),(X,Y),(x,Y)]),"controller extended profile")
         ref,body,side="J5","J5 3P 絶縁体","B"
         pins=[p for p in shapes if p[0].startswith("J5-") and p[0].endswith(" ピン")]
+    require(kid(footprints[ref],"layer")[1],side+".Cu",ref+" fitted face")
     bounds=projected(by_name[body],name)
     expected={bounds}
     require(len(pins),5 if name=="left" else 3,ref+" model pin count")
     for p in pins:
         x,y,X,Y=projected(p,name)
         # The model includes the bend. Fab graphics show the exposed post.
-        expected.add((bounds[2],y,X,Y) if name=="left" else (x,y,X,bounds[1]))
+        expected.add((x,y,bounds[0],Y) if name=="left" else (x,y,X,bounds[1]))
     require(fab_rects(footprints[ref],side),expected,ref+" Fab body and mating direction")
 
 
@@ -131,8 +142,9 @@ def main():
         check_board(name,pcb,baseline,shapes)
         if name=="left":
             # Mutate only the parsed board in memory. A moved slot must fail.
-            edge=next(e for e in kids(pcb,"gr_line") if nums(kid(e,"start"))==[9.7,53.6])
-            kid(edge,"start")[1]="9.9"
+            edge=next(e for e in kids(pcb,"gr_line") if all(-2 < coord < 0 and 52 < y < 55
+                for coord,y in (nums(kid(e,"start")),nums(kid(e,"end")))))
+            kid(edge,"start")[1]="-0.9"
             try:
                 check_board(name,pcb,baseline,shapes)
             except ValueError as exc:
@@ -140,7 +152,21 @@ def main():
                     raise
             else:
                 raise ValueError("Moved-slot control escaped detection")
-    print("PASS R5D PCB plan views, assembly coordinates and moved-slot control")
+        if name=="controller":
+            j5=parts(pcb)["J5"]
+            at=kid(j5,"at")
+            if len(at)==3:
+                at.append("180")
+            else:
+                at[3]=str(float(at[3])+180)
+            try:
+                check_board(name,pcb,baseline,shapes)
+            except ValueError as exc:
+                if "mating direction" not in str(exc):
+                    raise
+            else:
+                raise ValueError("Reversed J5 control escaped detection")
+    print("PASS R5D PCB plan views, assembly coordinates, moved-slot and reversed-J5 controls")
 
 
 if __name__=="__main__":
