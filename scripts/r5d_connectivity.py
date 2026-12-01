@@ -3,8 +3,10 @@
 Run only the netlist export, connectivity extraction, and independent pin
 comparison documented in engineering/a7/electronics/r5d/README.md.
 """
+import argparse
 import hashlib
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -89,17 +91,27 @@ def check(name,out):
         errors.append(f'{facts["unconnected_pcbnew"]} unconnected items')
     control=None
     if name=="left":
-        # Remove only the raw negative transition in an in-memory board copy.
-        import pcbnew
-        isolated=pcbnew.LoadBoard(str(board))
-        vias=[t for t in isolated.GetTracks() if t.GetClass()=="PCB_VIA" and
-              t.GetNetname().lstrip("/")== "-12V_RAW"]
-        if len(vias)!=1:
+        # A generated R5D via is one direct child of the PCB. Balance the
+        # expression so removing it cannot remove adjacent traces or graphics.
+        raw=board.read_text()
+        matches=[]
+        for start in re.finditer(r"(?m)^[ \t]*\(via(?=\s)",raw):
+            depth=0
+            for token in re.finditer(r'"(?:[^"\\]|\\.)*"|[()]',raw[start.start():]):
+                depth += (token[0]=="(")-(token[0]==")")
+                if depth==0:
+                    stop=start.start()+token.end()
+                    if kid(parse_sexp(raw[start.start():stop]),"net") in (
+                            ["net","-12V_RAW"],["net","/-12V_RAW"]):
+                        matches.append((start.start(),stop))
+                    break
+        if len(matches)!=1:
             errors.append("negative control expected exactly one negative rail via")
         else:
-            isolated.Remove(vias[0])
-            isolated.BuildConnectivity()
-            control=isolated.GetConnectivity().GetUnconnectedCount(True)
+            first,last=matches[0]
+            broken=out/"isolated-removed-via.kicad_pcb"
+            broken.write_text(raw[:first]+raw[last:])
+            control=board_facts(broken)["unconnected_pcbnew"]
             if not control:
                 errors.append("removed negative via did not break connectivity")
     if (digest(board),digest(sch))!=before:
@@ -114,8 +126,24 @@ def check(name,out):
 def main():
     if subprocess.check_output(["kicad-cli","version"],text=True).strip()!="10.0.8":
         raise SystemExit("Expected KiCad 10.0.8")
-    with tempfile.TemporaryDirectory() as tmp:
-        results=[check(name,Path(tmp)) for name in ("left","right","controller")]
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--board",choices=("left","right","controller"))
+    name=parser.parse_args().board
+    if name:
+        with tempfile.TemporaryDirectory() as tmp:
+            result=check(name,Path(tmp))
+        print(json.dumps(result,ensure_ascii=False))
+        return int(bool(result["errors"]))
+    # Each SWIG board parser and connectivity graph owns a fresh KiCad process.
+    results=[]
+    for name in ("left","right","controller"):
+        child=subprocess.run([sys.executable,__file__,"--board",name],stdout=subprocess.PIPE,text=True)
+        if not child.stdout.strip():
+            raise RuntimeError(f"{name}: native extraction failed, exit {child.returncode}")
+        result=json.loads(child.stdout)
+        if child.returncode and not result["errors"]:
+            raise RuntimeError(f"{name}: inconsistent result, exit {child.returncode}")
+        results.append(result)
     print(json.dumps(results,ensure_ascii=False,indent=2))
     return int(any(item["errors"] for item in results))
 
