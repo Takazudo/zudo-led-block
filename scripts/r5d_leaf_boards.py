@@ -1,11 +1,14 @@
 """Build isolated editable R5D leaf boards from the pinned, routed 0.8 mm A7 leaf.
 
-Left assembly: board x = Z - 19.4, y = Y - 22.5; front copper faces -X.
-Right reuses the routed outline and is installed upside down as in the A7 model.
+Top-view KiCad X-right/Y-down: Z = 28.4 - u for both leaves. Front copper
+faces -X on the left (Y=22.5+v), +X on the right (Y=105-v).
 No KiCad zone operation or manufacturing file generation is involved.
 """
 import argparse
 import hashlib
+import json
+from a7_jlc_package import parse_sexp, kid, kids, nums
+from a7_optical_pcb import complement_rectangles, trace_corridors, spec
 import re
 import uuid
 from pathlib import Path
@@ -67,14 +70,14 @@ def footprint(name, ref=None, xy=None, nets=()):
     if header:
         # Body starts 1.5 mm from the hole axis; F.Fab also depicts the 6 mm posts.
         for label,layer,start,end,width in [
-                ("body","F.Fab",(1.5,-1.27),(4.04,11.43),.1),
-                ("courtyard","F.CrtYd",(-1.15,-1.52),(10.29,11.68),.05)]:
+                ("body","F.Fab",(-4.04,-1.27),(-1.5,11.43),.1),
+                ("courtyard","F.CrtYd",(-10.29,-1.52),(1.15,11.68),.05)]:
             parts.append(f'(fp_rect (start {point(start)}) (end {point(end)}) '
                          f'(stroke (width {width}) (type default)) (fill no) '
                          f'(layer "{layer}") (uuid "{uid(key+label)}"))')
         for i in range(5):
             y = i*2.54
-            parts.append(f'(fp_rect (start 4.04 {fmt(y-.32)}) (end 10.04 {fmt(y+.32)}) '
+            parts.append(f'(fp_rect (start -10.04 {fmt(y-.32)}) (end -4.04 {fmt(y+.32)}) '
                          f'(stroke (width 0.08) (type default)) (fill no) '
                          f'(layer "F.Fab") (uuid "{uid(key+"post"+str(i))}"))')
     for i in range(5 if header else 1):
@@ -92,20 +95,76 @@ def footprint(name, ref=None, xy=None, nets=()):
     return "\n\t".join(parts) + "\n)"
 
 
-def protect_return_crossings(board):
-    # The old rear board edge is now inside the left outline. The original optical
-    # clear mask stripe otherwise exposes both added return traces at the seam.
-    def split(match):
-        block = match.group()
-        if '(start 8.8 -0.025)' not in block or '(end 9.025 82.525)' not in block or '(layer "F.Mask")' not in block:
-            return block
-        pieces = []
-        for low,high in [(-.025,39.46),(40.46,55.45),(56.45,82.525)]:
-            piece = block.replace('(start 8.8 -0.025)',f'(start 8.8 {low})')
-            piece = piece.replace('(end 9.025 82.525)',f'(end 9.025 {high})')
-            pieces.append(re.sub(r'\(uuid "[^"]+"\)',f'(uuid "{uid("mask"+str(low))}")',piece))
-        return '\n'.join(pieces)
-    return re.sub(r'\t\(gr_rect\n.*?\n\t\)',split,board,flags=re.S)
+def reposition_base(source):
+    # Physical LED and SH4 centers lie on u=4.5 and retain their exact
+    # library footprints. Move the capacitors, without mirroring their pads.
+    for y in (5.95,30.95,55.95,80.95):
+        for old,new in ((f"(at 3.5 {y})",f"(at 5.5 {y})"),
+                        (f"(start 4.3 {y})",f"(start 6.3 {y})"),
+                        (f"(end 2.7 {y})",f"(end 4.7 {y})")):
+            if source.count(old) != 1:
+                raise ValueError(f"Ambiguous original capacitor placement/track: {old}")
+            source = source.replace(old,new)
+    # The notch at each retaining clip is now on the ground-bus side.
+    # Keep the SH4 connector and its pin order unmodified, and bring the
+    # continuous ground return around both notches on the front layer.
+    trunk = r'\t\(segment\n\t\t\(start 8.45 3.2\)\n\t\t\(end 8.45 80.95\).*?\n\t\)'
+    source,n = re.subn(trunk,"",source,flags=re.S)
+    if n != 1:
+        raise ValueError("Expected one original ground trunk")
+    points = [(8.45,3.2),(8.45,21.5),(7.35,22.6),(7.35,25.8),(8.45,26.9),
+              (8.45,55.95),(7.35,57.05),(7.35,59.6),(8.45,60.7),(8.45,80.95)]
+    def reframe_edge(m):
+        return re.sub(r'\((start|end) ([-.\d]+) ([-.\d]+)\)',
+                      lambda xy:f"({xy[1]} {fmt(9-float(xy[2]))} {xy[3]})",m.group())
+    source = re.sub(r'\t\(gr_line\n.*?\n\t\)',reframe_edge,source,flags=re.S)
+    return append(source,tracks(GROUND,"F.Cu",points))
+
+
+def update_optical_mask(source):
+    """Recompute the clear openings over the optical area for the actual copper."""
+    source = re.sub(r'\t\(gr_rect\n.*?\n\t\)',lambda m:"" if re.search(r'\(layer "[FB]\.Mask"\)',m.group()) else m.group(),source,flags=re.S)
+    board = parse_sexp(source)
+    original = json.loads((SOURCE.parent/"optical-mask.json").read_text())["sides"]
+    settings = spec()["mask"]
+    def nm(mm): return round(mm*1e6)
+    def xy_nm(item,name): return [nm(v) for v in nums(kid(item,name))]
+    additions = []
+    for side in ("F","B"):
+        mask,copper = side+".Mask",side+".Cu"
+        protected = []
+        for entry in original[mask]["protected"]:
+            name = entry["id"]
+            if ".trace." in name:
+                continue
+            a,b,c,d = entry["rect_nm"]
+            if re.match(r"C[1-4]\.",name):
+                a += nm(2)
+                c += nm(2)
+            protected.append((a,b,c,d))
+        for track in kids(board,"segment"):
+            if kid(track,"layer")[1] == copper:
+                protected.extend(trace_corridors(xy_nm(track,"start"),xy_nm(track,"end"),
+                                 xy_nm(track,"width")[0],nm(settings["trace_margin_mm"]),
+                                 nm(settings["diagonal_step_mm"])))
+        for via in kids(board,"via"):
+            u,v = xy_nm(via,"at")
+            r = xy_nm(via,"size")[0]//2 + nm(settings["via_margin_mm"])
+            protected.append((u-r,v-r,u+r,v+r))
+        if side == "F":
+            protected.append(tuple(map(nm,(8.0,39,8.9,45))))  # R5D side mark
+        # The new power tab has solder mask across its rear region, with
+        # ordinary footprint apertures on header pins and bare solder lands.
+        for a,b,c,d in complement_rectangles((0,0,nm(9),nm(82.5)),protected):
+            additions.append(f'(gr_rect (start {fmt(a/1e6)} {fmt(b/1e6)}) '
+                             f'(end {fmt(c/1e6)} {fmt(d/1e6)}) (stroke (width 0) (type default)) '
+                             f'(fill yes) (layer "{mask}") (uuid "{uid(f"mask/{side}/{a}/{b}/{c}/{d}")}"))')
+    return append(source,additions)
+
+
+def via(net,xy):
+    return (f'(via (at {point(xy)}) (size 0.65) (drill 0.30) (layers "F.Cu" "B.Cu") '
+            f'(net "{net}") (uuid "{uid(f"via/{net}/{xy}")}"))')
 
 
 def append(board, nodes):
@@ -125,33 +184,37 @@ def build():
     library = DEST/"R5D.pretty"
     outputs = {library/(name+".kicad_mod"): footprint(name)+"\n"
                for name in ("PH_1x05_RA","SolderLand")}
-    outputs[DEST/"right/right.kicad_pcb"] = append(source,[text("R5D-R",(8.45,42),.55,90)])
-    board = protect_return_crossings(source)
-    rear_edge = r'\t\(gr_line\n\t\t\(start 9 0\)\n\t\t\(end 9 82.5\).*?\n\t\)'
+    source = reposition_base(source)
+    outputs[DEST/"right/right.kicad_pcb"] = update_optical_mask(append(source,[text("R5D-R",(8.45,42),.55,90)]))
+    board = source
+    rear_edge = r'\t\(gr_line\n\t\t\(start 0 0\)\n\t\t\(end 0 82.5\).*?\n\t\)'
     board,count = re.subn(rear_edge,"",board,flags=re.S)
     if count != 1:
         raise ValueError("Expected one continuous A7 leaf rear edge")
     nodes = []
     for outline in [
-            [(9,0),(9,33.5),(14.7,33.5),(14.7,58.5),(9,58.5),(9,82.5)],
-            [(9.7,53.6),(10.85,53.6),(10.85,54.4),(9.7,54.4),(9.7,53.6)]]:
+            [(0,0),(0,33.5),(-5.7,33.5),(-5.7,58.5),(0,58.5),(0,82.5)],
+            [(-.7,53.6),(-1.85,53.6),(-1.85,54.4),(-.7,54.4),(-.7,53.6)]]:
         for a,b in zip(outline,outline[1:]):
             nodes.append(geometry_line('gr_line','Edge.Cuts',a,b,.05))
-    nodes.append(footprint("PH_1x05_RA","J3",(11.1,37.42),INPUT_NETS))
+    nodes.append(footprint("PH_1x05_RA","J3",(-2.1,37.42),INPUT_NETS))
     for i, (y,net) in enumerate([(52.15,POSITIVE),(54.45,GROUND),(56.75,NEGATIVE)],1):
-        nodes.append(footprint("SolderLand",f"TP{i}",(12.4,y),[net]))
+        nodes.append(footprint("SolderLand",f"TP{i}",(-3.4,y),[net]))
     nodes.extend([text("R5D-L",(8.45,42),.55,90),
-                  text("RED STRIPE −12V",(9.65,40.15),.65,90),
-                  geometry_line("gr_line","F.SilkS",(10.0,35.3),(14.5,35.3),.24)])
-    nodes.extend(tracks(POSITIVE,"F.Cu",[(11.1,47.58),(12.4,48.88),(12.4,52.15)]))
-    nodes.extend(tracks(GROUND,"F.Cu",[(8.45,39.96),(11.1,39.96),(11.1,42.5),(11.1,45.04)]))
-    nodes.extend(tracks(GROUND,"F.Cu",[(8.45,55.95),(10.4,55.95),(11.9,54.45),(12.4,54.45)]))
-    # Keep the hand-solder land continuous: the transition via sits outside its wettable face.
-    nodes.extend(tracks(NEGATIVE,"B.Cu",[(11.1,37.42),(13.95,40.27),(13.95,56.75)]))
-    nodes.append(f'(via (at 13.95 56.75) (size 0.65) (drill 0.30) (layers "F.Cu" "B.Cu") '
-                 f'(net "{NEGATIVE}") (uuid "{uid("raw negative via")}"))')
-    nodes.extend(tracks(NEGATIVE,"F.Cu",[(13.95,56.75),(12.4,56.75)]))
-    outputs[DEST/"left/left.kicad_pcb"] = append(board,nodes)
+                  text("RED STRIPE −12V",(-.65,40.15),.65,90),
+                  geometry_line("gr_line","F.SilkS",(-1.0,35.3),(-5.5,35.3),.24)])
+    nodes.extend(tracks(POSITIVE,"F.Cu",[(-2.1,47.58),(-3.4,48.88),(-3.4,52.15)]))
+    nodes.extend(tracks(GROUND,"F.Cu",[(-2.1,39.96),(-2.1,42.5),(-2.1,45.04)]))
+    nodes.extend(tracks(GROUND,"B.Cu",[(-2.1,39.96),(1.4,39.96)]))
+    nodes.append(via(GROUND,(1.4,39.96)))
+    nodes.extend(tracks(GROUND,"F.Cu",[(1.4,39.96),(8.45,39.96)]))
+    nodes.extend(tracks(GROUND,"B.Cu",[(-2.1,45.04),(-3.8,46.74),(-3.8,54.0),(-2.3,55.5),(-1.65,55.5)]))
+    nodes.append(via(GROUND,(-1.65,55.5)))
+    nodes.extend(tracks(GROUND,"F.Cu",[(-1.65,55.5),(-2.35,55.5),(-3.4,54.45)]))
+    nodes.extend(tracks(NEGATIVE,"B.Cu",[(-2.1,37.42),(-4.95,40.27),(-4.95,56.75)]))
+    nodes.append(via(NEGATIVE,(-4.95,56.75)))
+    nodes.extend(tracks(NEGATIVE,"F.Cu",[(-4.95,56.75),(-3.4,56.75)]))
+    outputs[DEST/"left/left.kicad_pcb"] = update_optical_mask(append(board,nodes))
     return outputs
 
 
