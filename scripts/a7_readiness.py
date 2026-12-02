@@ -100,31 +100,32 @@ def r5d_prototype(root, records):
     decisions = records.get('r5d_prototype', {})
     if not isinstance(decisions, dict):
         raise ValueError('R5D decisions must be a keyed record')
-    if entry['boards'] != board_hashes or entry['status'] == 'HISTORICAL_SUPERSEDED':
+    if entry['status'] not in ('REVIEW_ONLY_NOT_FOR_ORDER', 'PROTOTYPE_UPLOAD_APPROVED'):
+        raise ValueError('invalid status for current review set')
+    if entry['boards'] != board_hashes:
         gates.append('current_r5d_package')
     else:
-        folder = (root / entry['path']).resolve()
-        if folder.parent != (root / PACKAGE_INDEX.parent / 'review').resolve():
-            raise ValueError('R5D review set must be a dated directory under review/')
+        directory = Path(entry['path'])
+        date = dt.date.fromisoformat(directory.name)
+        if (directory.parent != PACKAGE_INDEX.parent / 'review' or date.isoformat() != directory.name
+                or date > dt.datetime.now(dt.timezone.utc).date()):
+            raise ValueError('R5D review set needs a dated review/YYYY-MM-DD path')
+        folder = root / directory
+        if folder.resolve() != folder:
+            raise ValueError('R5D review set must use its canonical source path')
+        # Use the fabrication verifier's complete membership and per-file digest rules.
+        from r5d_package_verify import verify_files
+        verify_files(folder)
         frozen = json.loads((folder / 'identities.json').read_text())
-        if (frozen['revision'] != R5D or frozen['boards'] != boards
+        if (entry.get('revision') != R5D or frozen['revision'] != R5D or frozen['boards'] != boards
                 or not re.fullmatch('[0-9a-f]{40}', frozen['source_commit'])
+                or entry.get('exported_from') != frozen['source_commit']
                 or json.loads((folder / 'quantities.json').read_text())['boards'] != R5D_QUANTITY):
-            raise ValueError('R5D review set differs from the current board, schematic, revision or quantity')
-        sums = folder / 'SHA256SUMS'
-        listed = set()
-        for line in sums.read_text().splitlines():
-            checksum, name = line.split(maxsplit=1)
-            path = (folder / name).resolve()
-            if not path.is_relative_to(folder) or name in listed or digest(path) != checksum:
-                raise ValueError('R5D output checksum mismatch: '+name)
-            listed.add(name)
-        if not {'identities.json', 'quantities.json'}.issubset(listed):
-            raise ValueError('R5D manifest must cover identities and quantities')
+            raise ValueError('R5D review set differs from the indexed source commit, CAD, revision or quantity')
         # The package generator checks every manufacturing output. Bind approval to
         # the entire reviewed file list as well as the independent PCB/schematic IDs.
         binding = {'revision': R5D, 'package': entry['path'], 'source_commit': frozen['source_commit'],
-                   'checksums_sha256': digest(sums), 'boards': boards,
+                   'checksums_sha256': digest(folder / 'SHA256SUMS'), 'boards': boards,
                    'module_quantity': 2, 'board_quantities': R5D_QUANTITY}
     for key in ('owner_prototype_route', 'order_screen'):
         decision = decisions.get(key)

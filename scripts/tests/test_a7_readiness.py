@@ -7,6 +7,7 @@ import json
 import re
 from pathlib import Path
 import tempfile
+import sys
 import unittest
 from unittest.mock import patch
 
@@ -372,6 +373,10 @@ class ReadinessTests(unittest.TestCase):
                 self.assertTrue(any('receipt reused across roles' in b for b in r['blockers']), r['blockers'])
 
     def test_r5d_prototype_binds_cad_file_set_quantity_and_distinct_receipts(self):
+        # Match the CLI's scripts/ import path when this module is run in isolation.
+        path_patch = patch.object(sys, 'path', [str(REPO / 'scripts'), *sys.path])
+        path_patch.start()
+        self.addCleanup(path_patch.stop)
         folder_rel = m.PACKAGE_INDEX.parent / 'review/2026-12-02'
         folder = self.root / folder_rel
         folder.mkdir(parents=True)
@@ -384,17 +389,24 @@ class ReadinessTests(unittest.TestCase):
                 path = directory / (name + '.' + ext)
                 path.write_text('SYNTHETIC '+name+ext)
                 boards[name][ext] = m.digest(path)
-        entry = {'path': str(folder_rel), 'status': 'REVIEW_ONLY_NOT_FOR_ORDER',
+        entry = {'path': str(folder_rel), 'status': 'REVIEW_ONLY_NOT_FOR_ORDER', 'exported_from': 'a'*40, 'revision': m.R5D,
                  'boards': {name: b['kicad_pcb'] for name, b in boards.items()}}
         def index():
             (self.root / m.PACKAGE_INDEX).write_text(json.dumps({'current': str(folder_rel), 'sets': [entry]}))
         def sums():
-            (folder / 'SHA256SUMS').write_text(''.join(m.digest(folder / name)+'  '+name+'\n'
-                for name in ('identities.json', 'quantities.json', 'test-CPL.csv')))
+            members = sorted(p for p in folder.rglob('*') if p.is_file() and p.name != 'SHA256SUMS')
+            (folder / 'SHA256SUMS').write_text(''.join(m.digest(p)+'  '+p.relative_to(folder).as_posix()+'\n'
+                                                      for p in members))
         index()
         (folder / 'identities.json').write_text(json.dumps({'revision': m.R5D, 'source_commit': 'a'*40, 'boards': boards}))
         (folder / 'quantities.json').write_text(json.dumps({'boards': m.R5D_QUANTITY}))
-        (folder / 'test-CPL.csv').write_text('synthetic output')
+        for name in ('readback.json', 'README.md', 'harness.svg'):
+            (folder / name).write_text('synthetic '+name)
+        for name in boards:
+            (folder / name).mkdir()
+            outputs = [f'{name}-{kind}{suffix}' for kind in ('single', 'panel') for suffix in ('.zip', '-BOM.csv', '-CPL.csv')]
+            for filename in outputs + ['layout.json', 'verification.json', 'panel.svg']:
+                (folder / name / filename).write_text('synthetic '+filename)
         sums()
         records = {'owner_prototype_route': {'approval': self.receipts['route']}}
         def review():
@@ -409,8 +421,39 @@ class ReadinessTests(unittest.TestCase):
         entry['status'] = 'PROTOTYPE_UPLOAD_APPROVED'
         index()
         self.assertEqual(review()['open_gates'], [])
-        (folder / 'test-CPL.csv').write_text('modified placement')
-        with self.assertRaisesRegex(ValueError, 'output checksum mismatch'):
+        for board in boards:
+            for kind in ('single', 'panel'):
+                for suffix in ('.zip', '-BOM.csv', '-CPL.csv'):
+                    filename = f'{board}-{kind}{suffix}'
+                    missing = folder / board / filename
+                    original = missing.read_bytes()
+                    missing.unlink()
+                    sums()
+                    with self.subTest(missing=filename), self.assertRaisesRegex(ValueError, 'membership'):
+                        review()
+                    missing.write_bytes(original)
+        sums()
+        extra = folder / 'unchecked.zip'
+        extra.write_text('another revision')
+        with self.assertRaisesRegex(ValueError, 'membership'):
+            review()
+        extra.unlink()
+        for field, wrong in [('exported_from', 'b'*40), ('status', 'APPROVED'), ('revision', 'A7-3HP-R5')]:
+            original = entry[field]
+            entry[field] = wrong
+            index()
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                review()
+            entry[field] = original
+        valid_path = entry['path']
+        entry['path'] = str(folder_rel.with_name('2026-02-30'))
+        (self.root / m.PACKAGE_INDEX).write_text(json.dumps({'current': entry['path'], 'sets': [entry]}))
+        with self.assertRaises(ValueError):
+            review()
+        entry['path'] = valid_path
+        index()
+        (folder / 'left/left-panel-CPL.csv').write_text('modified placement')
+        with self.assertRaisesRegex(ValueError, 'recorded sum'):
             review()
         sums()
         self.assertEqual(review()['open_gates'], ['owner_prototype_route', 'order_screen'])
