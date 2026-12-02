@@ -84,6 +84,31 @@ R5D_QUANTITY = {'left': 2, 'right': 2, 'controller': 2, 'power_adapter': 0}
 PACKAGE_INDEX = Path('engineering/a7/jlc-package/package-sets.json')
 
 
+R5D_DECISIONS = {'owner_prototype_route': 'APPROVE_TWO_UNIT_PROTOTYPE',
+                 'order_screen': 'CONFIRM_TWO_UNIT_ORDER_SCREEN'}
+
+
+def r5d_decision_ok(root, key, decision, binding):
+    # Wrapping a receipt from a prior revision with new metadata must never
+    # change what the retained decision itself authorized.
+    if not binding or not isinstance(decision, dict) or decision.get('binding') != binding:
+        return False
+    receipt = decision.get('receipt')
+    if not raw_ok(receipt, root):
+        return False
+    try:
+        record = json.loads((root / receipt['path']).read_text())
+        if not isinstance(record, dict) or not text_fields(record, ['recorded_by', 'recorded_on', 'statement']):
+            return False
+        day = dt.date.fromisoformat(record['recorded_on'])
+    except (UnicodeError, ValueError):
+        return False
+    issued = dt.date.fromisoformat(Path(binding['package']).name)
+    return (issued <= day <= dt.datetime.now(dt.timezone.utc).date()
+            and record['recorded_on'] == day.isoformat()
+            and record.get('binding') == binding and record.get('decision') == R5D_DECISIONS[key])
+
+
 def r5d_prototype(root, records):
     """Bind the prototype order decision independently of the earlier board qualification."""
     cad = root / 'engineering/a7/electronics/r5d'
@@ -127,10 +152,8 @@ def r5d_prototype(root, records):
         binding = {'revision': R5D, 'package': entry['path'], 'source_commit': frozen['source_commit'],
                    'checksums_sha256': digest(folder / 'SHA256SUMS'), 'boards': boards,
                    'module_quantity': 2, 'board_quantities': R5D_QUANTITY}
-    for key in ('owner_prototype_route', 'order_screen'):
-        decision = decisions.get(key)
-        if (binding is None or not isinstance(decision, dict) or decision.get('binding') != binding
-                or not raw_ok(decision.get('receipt'), root)):
+    for key in R5D_DECISIONS:
+        if not r5d_decision_ok(root, key, decisions.get(key), binding):
             gates.append(key)
     if (not gates and (entry['status'] != 'PROTOTYPE_UPLOAD_APPROVED'
                        or decisions['order_screen']['receipt']['sha256'] == decisions['owner_prototype_route']['receipt']['sha256'])):
@@ -158,7 +181,9 @@ def prototype_page_lines(prototype):
              'prototype_receipts': '本人承認・注文画面の別々の記録と製造セットの承認状態の照合',
              'order_screen': 'JLC注文画面での実装数・基板条件・部品供給・配置と最終見積の照合記録'}
     lines += ['', '発注前に必要な記録', ''] + ['- '+names[gate] for gate in gates]
-    lines += ['', '[基板別のファイル・注文条件](/docs/project/jlc-order-package/) · [初号機の実測・量産リリース](/docs/project/next-actions/)',
+    lines += ['', '本人承認と注文画面の確認は別の証跡として記録します。それぞれの記録本文に '
+              'readiness.json の `active_prototype.package_binding`、記録者・日付と回答を残します。', '',
+              '[基板別のファイル・注文条件](/docs/project/jlc-order-package/) · [初号機の実測・量産リリース](/docs/project/next-actions/)',
               '', '## 旧0.8 mm共通リーフ版の評価記録', '',
               '以下の手順・数値・判断・ゲート数は旧 `led_leaf`、旧制御基板、独立電源アダプタの構成に属します。'
               'R5D への適用には基板・部品・支持と試験条件の再照合が必要です。', '',

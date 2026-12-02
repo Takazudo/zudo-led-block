@@ -414,9 +414,22 @@ class ReadinessTests(unittest.TestCase):
         prototype = review()
         self.assertEqual(prototype['open_gates'], ['owner_prototype_route', 'order_screen'])
         binding = prototype['package_binding']
-        records['r5d_prototype'] = {
-            key: {'binding': binding, 'receipt': self.receipts[role]}
-            for key, role in [('owner_prototype_route', 'route'), ('order_screen', 'order_files')]}
+        def record(key, decision, stored_binding):
+            path = self.root / (key + '.json')
+            path.write_text(json.dumps({'binding': stored_binding, 'decision': decision, 'recorded_by': 'synthetic owner',
+                                        'recorded_on': folder.name, 'statement': 'SYNTHETIC FIXTURE ONLY'}))
+            return {'binding': binding, 'receipt': {'path': path.name, 'sha256': m.digest(path)}}
+
+        records['r5d_prototype'] = {key: record(key, decision, binding) for key, decision in m.R5D_DECISIONS.items()}
+        fresh_route = records['r5d_prototype']['owner_prototype_route']
+        for stale in (self.receipts['route'], self.copy_of('route'), records['r5d_prototype']['order_screen']['receipt']):
+            records['r5d_prototype']['owner_prototype_route'] = {'binding': binding, 'receipt': stale}
+            self.assertIn('owner_prototype_route', review()['open_gates'])
+        for wrong_binding in (dict(binding, module_quantity=3), dict(binding, revision='older')):
+            stale = record('stale', m.R5D_DECISIONS['owner_prototype_route'], wrong_binding)
+            records['r5d_prototype']['owner_prototype_route'] = stale
+            self.assertIn('owner_prototype_route', review()['open_gates'])
+        records['r5d_prototype']['owner_prototype_route'] = fresh_route
         self.assertIn('prototype_receipts', review()['open_gates'])
         entry['status'] = 'PROTOTYPE_UPLOAD_APPROVED'
         index()
