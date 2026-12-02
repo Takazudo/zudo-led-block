@@ -140,6 +140,19 @@ def main():
         baseline=parse_sexp((BASE/src/(src+".kicad_pcb")).read_text())
         pcb=parse_sexp((BASE/"r5d"/name/(name+".kicad_pcb")).read_text())
         check_board(name,pcb,baseline,shapes)
+        # Passing the old design, or selecting the wrong production leaf, must be rejected.
+        substitutes = [("previous board", baseline)]
+        if name in ("left", "right"):
+            other = "right" if name == "left" else "left"
+            wrong = parse_sexp((BASE/"r5d"/other/(other+".kicad_pcb")).read_text())
+            substitutes.append(("opposite leaf", wrong))
+        for description, substitute in substitutes:
+            try:
+                check_board(name, substitute, baseline, shapes)
+            except ValueError:
+                pass
+            else:
+                raise ValueError(f"{name}: {description} control escaped detection")
         if name=="left":
             # Mutate only the parsed board in memory. A moved slot must fail.
             edge=next(e for e in kids(pcb,"gr_line") if all(-2 < coord < 0 and 52 < y < 55
@@ -166,7 +179,7 @@ def main():
                     raise
             else:
                 raise ValueError("Reversed J5 control escaped detection")
-    print("PASS R5D PCB plan views, assembly coordinates, moved-slot and reversed-J5 controls")
+    print("PASS R5D PCB plan views, assembly coordinates, old-board, swapped-leaf, moved-slot and reversed-J5 controls")
 
 
 if __name__=="__main__":

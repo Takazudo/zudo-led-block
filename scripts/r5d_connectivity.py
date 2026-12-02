@@ -54,6 +54,35 @@ def power_interface(name, facts, pcb_tree):
     return errors
 
 
+def check_power_and_led_paths(name, pad_nets):
+    """Functional port and protection contract, independent of schematic/PCB parity."""
+    expected = {
+        "J1": {"1": "GND", "2": "VLED", "3": "DATA_IN", "4": "DATA_OTHER"},
+        "J2": {"1": "GND", "2": "VLED", "3": "DATA_OTHER", "4": "DATA_IN"},
+    }
+    if name == "controller":
+        expected = {
+            "J5": {"1": "+12V_RAW", "2": "GND", "3": "-12V_RAW"},
+            "D1": {"1": "+12V_PROT", "2": "+12V_RAW"},
+            "D2": {"1": "-12V_RAW", "2": "-12V_PROT"},
+            "U2": {"2": "+12V_PROT", "3": "+12V_PROT", "4": "GND", "5": "BUCK_SW"},
+            "L1": {"1": "BUCK_SW", "2": "+5V"},
+            "U4": {"1": "+5V", "2": "GND", "6": "VLED"},
+            "U6": {"2": "-12V_PROT", "5": "+12V_PROT"},
+            "U1": {"12": "DATA_L_3V3", "13": "DATA_R_3V3"},
+            "U5": {"2": "DATA_L_3V3", "3": "DATA_R_3V3", "4": "GND",
+                   "6": "DATA_R_5V", "7": "DATA_L_5V", "8": "VLED"},
+            "R14": {"1": "DATA_L_5V", "2": "DATA_L"},
+            "R15": {"1": "DATA_R_5V", "2": "DATA_R"},
+            "J3": {"1": "GND", "2": "VLED", "3": "DATA_L", "4": "DATA_R"},
+        }
+    return [
+        f"{ref}.{pin}: expected {net}"
+        for ref, pins in expected.items() for pin, net in pins.items()
+        if pad_nets.get(ref, {}).get(pin, "").lstrip("/") != net
+    ]
+
+
 def check(name,out):
     prefix=BASE/name/name
     board=prefix.with_suffix(".kicad_pcb")
@@ -77,6 +106,7 @@ def check(name,out):
         props={p[1]:p[2] for p in kids(symbol,"property")}
         sch_ids[props["Reference"]]=kid(symbol,"uuid")[1]
     pcb_tree=parse_sexp(board.read_text())
+    errors.extend(check_power_and_led_paths(name, facts["pad_nets"]))
     errors.extend(power_interface(name,facts,pcb_tree))
     for fp in kids(pcb_tree,"footprint"):
         props={p[1]:p[2] for p in kids(fp,"property")}
