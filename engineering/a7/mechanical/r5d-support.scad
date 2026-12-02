@@ -8,7 +8,7 @@ module clamp_bore() {
 }
 module nut_pocket() {
     // M1.6 rear-entry pocket, 3.2 mm AF + 0.2 mm clearance.
-    translate([10.05,84.5,31.5]) rotate([0,90,0])
+    translate([9.75,84.5,31.5]) rotate([0,90,0])
         cylinder(h=2,d=3.4/cos(30),$fn=6);
 }
 module upper() {
