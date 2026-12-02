@@ -13,7 +13,7 @@ The [Japanese documentation](https://zudo-led-block.zudolab.dev/) is live. Succe
 
 ## A7 assembly preview
 
-Run `pnpm dev`, then open `/docs/project/a7-preview/` (embedded) or `/a7-preview/` (standalone). For the built site: `pnpm build && pnpm --dir doc preview`. No live preview is claimed while hosting is disabled.
+Run `pnpm dev`, then open `/docs/project/a7-preview/` (embedded) or `/a7-preview/` (standalone). For the built site: `pnpm build && pnpm --dir doc preview`. The [published assembly preview](https://zudo-led-block.zudolab.dev/a7-preview/) is also available.
 
 The viewer uses the existing GLBs with camera presets, orbit/pan/zoom, presentation-only explosion, visibility and named-part inspection. Sources and licences: [preview/a7/README.md](preview/a7/README.md). The [current A7 status](doc/src/content/docs/project/a7.mdx) and [next actions](doc/src/content/docs/project/next-actions.mdx) distinguish the new redesign, historical digital results and remaining physical work.
 
@@ -24,7 +24,7 @@ The viewer uses the existing GLBs with camera presets, orbit/pan/zoom, presentat
 | `engineering/a5/` | **Immutable** byte-for-byte import of the A5 checkpoint (786 files): native KiCad 10 projects, firmware + pinned STM32CubeG0 SDK and licenses, CadQuery generators, STEP/STL/3MF, front artwork, procurement ledger and evidence, historical verification records. Start with `engineering/a5/README_JA.md`, `continue-here.md`, `REPRODUCE.md`. |
 | `provenance/` | Seed manifest (size + SHA-256 per file), original-archive recovery receipt, handoff evidence, and the five deliberately omitted paths ([provenance/README.md](provenance/README.md)). |
 | `scripts/` | New tooling outside the checkpoint: seed verifier, A5 record checks, deterministic site-data generator, public-asset selection, browser checks, Cloudflare output check. |
-| `doc/` | Documentation site (zudo-circuit-doc 0.3.0 on zudo-doc 9.1.3 / ZFB 5.2.2), Japanese-first. `doc/cloudflare.config.ts` + `doc/wrangler.config.ts` describe the (disabled) Workers Static Assets deployment. |
+| `doc/` | Documentation site (zudo-circuit-doc 0.5.0 on zudo-doc 15.0.2 / ZFB 8.1.3), Japanese-first. `doc/cloudflare.config.ts` + `doc/wrangler.config.ts` configure the live Workers Static Assets deployment. |
 | `circuit/`, `circuit.config.ts`, `.claude/skills/` | zudo-circuit-doc project files; `circuit/WORKFLOW.md` is the canonical framework workflow. |
 | `.github/workflows/` | Credential-free CI and the default-off production deploy gate. |
 
