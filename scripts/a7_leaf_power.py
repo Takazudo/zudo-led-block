@@ -10,6 +10,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 ENG = ROOT / "engineering/a7"
 OUTPUT = ROOT / "preview/a7/leaf-power.html"
+# Assembly Y/Z and finished NPTH diameter in mm. Board coordinates follow
+# the left-board transform in r5d_geometry_check; the tooling axis is X.
+KEY_HOLE = (76.5, 29.675, 1.4)
+KEY_DIAMETER = 1.1
+KEY_PIN = "絶縁ガイド軸方向キー"
+BORED_PARTS = {"左張出し", "ガイド受け"}
 CONTRACT = ENG / "electronics/leaf-power-r5.json"
 COLORS = dict(board="#267e76", pin="#ad741c", plug="#7367a2", wire="#a44934",
               guide="#41659b", tool="#668795", land="#ab752c", mark="#fff", housing="#384458")
@@ -85,11 +91,7 @@ def model(c, row):
     face = hole_z + h["bend_to_body"] + h["body_depth"]
     axis = 6.6 - h["body_height"]/2
     box("左LED基板", "board",6.6,22.5,19.4,.8,82.5,9)
-    # The lower corner contains an unplated rectangular slot for an insulated
-    # key. The four solids make the void explicit in projections and in 3D.
-    for y,z,dy,dz in ((56,28.4,20.1,5.7),(76.9,28.4,4.1,5.7),
-                       (76.1,28.4,.8,.7),(76.1,30.25,.8,3.85)):
-        box("左張出し","board",6.6,y,z,.8,dy,dz)
+    box("左張出し","board",6.6,56,28.4,.8,25,5.7)
     box(c["mark"],"mark",6.54,57.6,29.4,.06,.4,4.5)
     box("5P 絶縁体","housing",4.1,65-2.5*p,32,2.5,5*p,h["body_depth"])
     for n, net in enumerate(c["external_from_red"]):
@@ -135,21 +137,20 @@ def model(c, row):
     # Projected guide rail attaches to bottom optical cap. The fork brackets
     # the free board faces at the lower tab corner, with 0.15 mm side play.
     # The key enters along +X *after* the board is seated. Its removable
-    # cheek bolts below the board to the rail; a four-sided sleeve takes load.
+    # cheek bolts below the board; the coaxial round bore takes lateral load.
     box("ガイド背骨","guide",7.55,77.3,29.05,1.1,26.5,1.3)
     box("ガイド・下キャップ受け","guide",7.55,103.8,29.8,1.1,1.2,.55)
-    for y in (75.5,76.9):
-        box("ガイド受け・端壁","guide",7.55,y,28.55,1.1,.6,2.4)
-    for z in (28.55,30.25):
-        box("ガイド受け・側壁","guide",7.55,76.1,z,1.1,.8,.55)
-    box("ガイド左爪","guide",5.35,76,29.05,1.1,6.8,1.3)
-    box("絶縁ガイド軸方向キー","guide",5.35,76.25,29.25,3.3,.5,.85)
+    box("ガイド受け","guide",7.55,75.2,28.45,1.1,2.5,2.55)
+    box("ガイド左爪","guide",5.35,75.7,28.95,1.1,7.1,1.5)
+    cy,cz,_ = KEY_HOLE
+    box(KEY_PIN,"guide",5.35,cy-KEY_DIAMETER/2,cz-KEY_DIAMETER/2,
+        3.3,KEY_DIAMETER,KEY_DIAMETER)
     box("キー着脱板","guide",5.35,81.4,28.9,2.2,6.2,5.2)
     box("ガイド締結ボス","guide",7.55,81.4,28.9,4,6.2,5.2)
     # The two longitudinal stops span both 2x5 row choices. They reach the
     # back face of the reference housing before an offset pin can engage.
-    box("IDCガード・台座","guide",7.55,77,29.05,4.35,1.2,1.3)
-    box("IDCガード・柱","guide",10.7,77,29.05,1.2,1.2,7.95)
+    box("IDCガード・台座","guide",7.55,77.4,29.05,4.35,1.2,1.3)
+    box("IDCガード・柱","guide",10.7,77.4,29.05,1.2,1.2,7.95)
     box("IDCガード・梁","guide",10.7,54.8,35,1.2,23.4,2)
     for y in (54.8,74.0):
         box("IDC端ストッパー","guide",4.6,y,35,7.3,1.2,6.44)
@@ -262,6 +263,15 @@ def geometry_check(shapes):
 KEY_PIECES = {"ガイド左爪", "絶縁ガイド軸方向キー", "キー着脱板"}
 
 
+def key_fits(pin, offset_y=0, offset_z=0):
+    _,_,lo,hi = pin
+    if not math.isclose(hi[1]-lo[1],hi[2]-lo[2],abs_tol=1e-8):
+        raise ValueError("キー断面の直径")
+    y,z,diameter = KEY_HOLE
+    distance = math.hypot((lo[1]+hi[1])/2+offset_y-y, (lo[2]+hi[2])/2+offset_z-z)
+    return distance+(hi[1]-lo[1])/2 < diameter/2
+
+
 def check_removable_key(parts):
     # Slide the cheek out to -X until the end of its key clears the PCB.
     # Test the entire continuous swept box of every moving solid.
@@ -270,17 +280,17 @@ def check_removable_key(parts):
         name,kind,lo,hi = piece
         sweep = (name,kind,(lo[0]-5,lo[1],lo[2]),hi)
         for other in fixed:
+            if name == KEY_PIN and other[0] in BORED_PARTS and key_fits(piece):
+                continue
             if intersects(sweep,other):
                 raise ValueError(f"キー着脱経路 {name} × {other[0]}")
 
 
 def check_key_and_contacts(parts, mode):
     check_removable_key(parts)
-    tab = [p for p in parts if p[0]=="左張出し"]
-    key = next(p for p in parts if p[0]=="絶縁ガイド軸方向キー")
-    for dz,expected_contact in ((0,False),(-.14,False),(.14,False),(-.16,True),(.16,True)):
-        moved = (key[0],key[1],(*key[2][:2],key[2][2]+dz),(*key[3][:2],key[3][2]+dz))
-        if any(intersects(moved,wall) for wall in tab) != expected_contact:
+    key = next(p for p in parts if p[0]==KEY_PIN)
+    for dz in (-.16,-.14,0,.14,.16):
+        if key_fits(key,offset_z=dz) != (abs(dz)<.15):
             raise ValueError("ガイド軸方向の受け")
     pins = [p for p in parts if p[0].startswith("5P ") and p[0].endswith("ピン")]
     contacts = [p for p in parts if p[0].startswith("IDC 接点")]
@@ -349,6 +359,10 @@ def projection(parts, axes, limits):
     for name,kind,lo,hi in parts:
         out.append(f'<rect x="{lo[a]}" y="{lo[b]}" width="{hi[a]-lo[a]}" height="{hi[b]-lo[b]}" fill="{COLORS[kind]}" opacity=".8"><title>{escape(name)}</title></rect>')
     if axes==(2,1):
+        y,z,d = KEY_HOLE
+        out.append(f'<circle cx="{z}" cy="{y}" r="{d/2}" fill="#efeee7"><title>非めっき丸穴</title></circle>')
+        if any(p[0]==KEY_PIN for p in parts):
+            out.append(f'<circle cx="{z}" cy="{y}" r="{KEY_DIAMETER/2}" fill="{COLORS["guide"]}"><title>丸キー</title></circle>')
         out.append('<text x="29.45" y="59" fill="white" font-size=".65" transform="rotate(90 29.45 59)">RED STRIPE −12V</text>')
     return ''.join(out)+'</svg>'
 
@@ -356,7 +370,7 @@ def projection(parts, axes, limits):
 def render(c):
     views = []
     verification = json.loads((ENG/"mechanical/exports/3hp/verification.json").read_text())
-    scene = {"hole":c["header"]["hole"],"pad":c["header"]["pad_design_diameter"],"colors":COLORS,"retired":sorted(RETIRED),
+    scene = {"keyHole":KEY_HOLE, "hole":c["header"]["hole"],"pad":c["header"]["pad_design_diameter"],"colors":COLORS,"retired":sorted(RETIRED),
              "nodes":[p["part"] for p in verification["parts"]],"modes":{}}
     for mode,label in [('leaf','左LED基板単体'),('outer','外側列'),('inner','内側列')]:
         parts,lengths = model(c,mode)
@@ -391,7 +405,11 @@ def support_scad(contract):
         '// Regenerate using python3 scripts/a7_leaf_power.py.',
         '// See leaf-power-r5.md for the three OpenSCAD export commands.',
         'part = "lower"; // [upper,lower,key]',
+        f'pin_d = {KEY_DIAMETER}; // [0.90:0.05:1.10] fit coupon or replacement key',
+        'assert(pin_d >= 0.9 && pin_d <= 1.1,"key diameter outside trial range");',
         '$fn = 48;',
+        f'module key_bore() {{ translate([7.45,{KEY_HOLE[0]},{KEY_HOLE[1]}])',
+        f'    rotate([0,90,0]) cylinder(h=1.3,d={KEY_HOLE[2]}); }}',
         'module clamp_bore() {',
         '    translate([4.5,84.5,31.5]) rotate([0,90,0]) cylinder(h=8,d=1.8);',
         '}',
@@ -424,13 +442,17 @@ def support_scad(contract):
             if name == 'ガイド・下キャップ受け':
                 lo[2] -= .05
 
+            if name == KEY_PIN:
+                lines.append(f'      translate({fmt([lo[0],KEY_HOLE[0],KEY_HOLE[1]])}) '
+                             f'rotate([0,90,0]) cylinder(h={hi[0]-lo[0]:.3f},d=pin_d);')
+                continue
             size = [b-a for a,b in zip(lo,hi)]
             lines.append(f'      translate({fmt(lo)}) cube({fmt(size)});  // {name}')
         lines.append('    }')
         if group in ('lower','key'):
             lines.append('    clamp_bore();')
         if group == 'lower':
-            lines.append('    nut_pocket();')
+            lines.extend(['    nut_pocket();','    key_bore();'])
         lines.extend(['  }','}'])
     lines.extend(['if (part == "upper") upper();','else if (part == "lower") lower();',
                   'else if (part == "key") key();','else assert(false,"unknown support part");'])

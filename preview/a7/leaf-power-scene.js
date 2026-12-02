@@ -40,13 +40,27 @@ export async function openLeafPower(host, data, getMode) {
         color:data.colors[kind],transparent:['plug','tool'].includes(kind),
         opacity:kind==='tool'?.24:kind==='plug'?.48:1
       });
-      if (name === '左張出し' || name === 'ジャック基板延長') {
+      if (name === '絶縁ガイド軸方向キー') {
+        const pin = new T.Mesh(new T.CylinderGeometry((b[1]-a[1])/2,(b[1]-a[1])/2,b[0]-a[0],48),
+          materials[kind]);
+        pin.rotation.z=Math.PI/2;
+        pin.position.fromArray(a.map((v,i)=>(v+b[i])/2));
+        group.add(pin);
+        continue;
+      }
+      if (['左張出し','ジャック基板延長','ガイド受け'].includes(name)) {
         const outline = new T.Shape();
         outline.moveTo(a[1],a[2]);
         outline.lineTo(b[1],a[2]);
         outline.lineTo(b[1],b[2]);
         outline.lineTo(a[1],b[2]);
         outline.closePath();
+        if (name === '左張出し' || name === 'ガイド受け') {
+          const [y,z,diameter] = data.keyHole;
+          const bore = new T.Path();
+          bore.absarc(y,z,diameter/2,0,2*Math.PI,true);
+          outline.holes.push(bore);
+        }
         const holes = parts.filter(([label])=>label.endsWith(' 脚'));
         for (const [, ,lo,hi] of holes) {
           const y=(lo[1]+hi[1])/2,z=(lo[2]+hi[2])/2;
@@ -61,7 +75,7 @@ export async function openLeafPower(host, data, getMode) {
         }
         const board = new T.Mesh(new T.ExtrudeGeometry(outline,{
           depth:b[0]-a[0],bevelEnabled:false,curveSegments:16
-        }),materials.board);
+        }),materials[kind]);
         board.quaternion.setFromAxisAngle(new T.Vector3(1,1,1).normalize(),2*Math.PI/3);
         board.position.x=a[0];
         group.add(board);

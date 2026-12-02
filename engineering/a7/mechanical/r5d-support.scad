@@ -2,7 +2,11 @@
 // Regenerate using python3 scripts/a7_leaf_power.py.
 // See leaf-power-r5.md for the three OpenSCAD export commands.
 part = "lower"; // [upper,lower,key]
+pin_d = 1.1; // [0.90:0.05:1.10] fit coupon or replacement key
+assert(pin_d >= 0.9 && pin_d <= 1.1,"key diameter outside trial range");
 $fn = 48;
+module key_bore() { translate([7.45,76.5,29.675])
+    rotate([0,90,0]) cylinder(h=1.3,d=1.4); }
 module clamp_bore() {
     translate([4.5,84.5,31.5]) rotate([0,90,0]) cylinder(h=8,d=1.8);
 }
@@ -45,26 +49,24 @@ module lower() {
       translate([7.000,106.300,15.400]) cube([2.500,7.500,0.900]);  // 下支持・キャップ梁
       translate([7.550,77.300,29.050]) cube([1.100,26.500,1.300]);  // ガイド背骨
       translate([7.550,103.800,29.750]) cube([1.100,1.200,0.600]);  // ガイド・下キャップ受け
-      translate([7.550,75.500,28.550]) cube([1.100,0.600,2.400]);  // ガイド受け・端壁
-      translate([7.550,76.900,28.550]) cube([1.100,0.600,2.400]);  // ガイド受け・端壁
-      translate([7.550,76.100,28.550]) cube([1.100,0.800,0.550]);  // ガイド受け・側壁
-      translate([7.550,76.100,30.250]) cube([1.100,0.800,0.550]);  // ガイド受け・側壁
+      translate([7.550,75.200,28.450]) cube([1.100,2.500,2.550]);  // ガイド受け
       translate([7.550,81.400,28.900]) cube([4.000,6.200,5.200]);  // ガイド締結ボス
-      translate([7.550,77.000,29.050]) cube([4.350,1.200,1.300]);  // IDCガード・台座
-      translate([10.700,77.000,29.050]) cube([1.200,1.200,7.950]);  // IDCガード・柱
+      translate([7.550,77.400,29.050]) cube([4.350,1.200,1.300]);  // IDCガード・台座
+      translate([10.700,77.400,29.050]) cube([1.200,1.200,7.950]);  // IDCガード・柱
       translate([10.700,54.800,35.000]) cube([1.200,23.400,2.000]);  // IDCガード・梁
       translate([4.600,54.800,35.000]) cube([7.300,1.200,6.440]);  // IDC端ストッパー
       translate([4.600,74.000,35.000]) cube([7.300,1.200,6.440]);  // IDC端ストッパー
     }
     clamp_bore();
     nut_pocket();
+    key_bore();
   }
 }
 module key() {
   difference() {
     union() {
-      translate([5.350,76.000,29.050]) cube([1.100,6.800,1.300]);  // ガイド左爪
-      translate([5.350,76.250,29.250]) cube([3.300,0.500,0.850]);  // 絶縁ガイド軸方向キー
+      translate([5.350,75.700,28.950]) cube([1.100,7.100,1.500]);  // ガイド左爪
+      translate([5.350,76.500,29.675]) rotate([0,90,0]) cylinder(h=3.300,d=pin_d);
       translate([5.350,81.400,28.900]) cube([2.200,6.200,5.200]);  // キー着脱板
     }
     clamp_bore();
