@@ -6,7 +6,7 @@
     "REVIEW_ONLY_NOT_FOR_ORDER": "Bound to the current board identities for review. Not an upload set while the revision-specific owner prototype-route approval or the external order-form checks are open.",
     "PROTOTYPE_UPLOAD_APPROVED": "Bound to the current identities and to an owner prototype-route approval recorded in qualification/records.json. Still not a manufacturing release."
   },
-  "current": "engineering/a7/jlc-package/review/2026-11-22",
+  "current": "engineering/a7/jlc-package/review/2026-12-02",
   "sets": [
     {
       "path": "engineering/a7/jlc-package/order/2026-11-13",
@@ -25,7 +25,7 @@
     },
     {
       "path": "engineering/a7/jlc-package/review/2026-11-22",
-      "status": "REVIEW_ONLY_NOT_FOR_ORDER",
+      "status": "HISTORICAL_SUPERSEDED",
       "exported_from": "8647012",
       "boards": {
         "controller": "d83691d6590e013b2a66957b61d76ba2f68bedaaec04789326e1215b2d1bdb2b",
@@ -34,7 +34,22 @@
       },
       "settings": "controller 0.8 mm 4-layer JLC04081H-3313 ENIG, LED leaf 0.8 mm 2-layer ENIG, power adapter A5 1.6 mm 2-layer (finish/colour/material on hold)",
       "approval_scope": "None recorded. Becomes PROTOTYPE_UPLOAD_APPROVED only after an owner prototype-route approval for the identity set in its identities.json is recorded in qualification/records.json.",
-      "note": "Panel Gerbers from a local pinned-image build equal the CI run 44981535275 panel artifact primitive for primitive (gerber-comparison-vs-ci.json)."
+      "note": "Panel Gerbers from a local pinned-image build equal the CI run 44981535275 panel artifact primitive for primitive (gerber-comparison-vs-ci.json).",
+      "superseded_by": "engineering/a7/jlc-package/review/2026-12-02",
+      "superseded_by_change": "A7-3HP-R5D independent left and right LED boards and new rear controller connector"
+    },
+    {
+      "path": "engineering/a7/jlc-package/review/2026-12-02",
+      "status": "REVIEW_ONLY_NOT_FOR_ORDER",
+      "revision": "A7-3HP-R5D",
+      "exported_from": "3e742fd08099a9c7d1d586fb803ed49c99029117",
+      "boards": {
+        "controller": "662e9bce6b798ccb75cc530d60d2ebd00c20ab06c030d94821da6bbbaed2b917",
+        "left": "e243b8079fc38c2426d037fa4210008d5dbe9d9076c5947cf0cd6b9676ed7e59",
+        "right": "fe41ba5fe3f3c739b3a6f51a3dfc465893080ff171a938ab979ed1f9fa4068d4"
+      },
+      "settings": "left and right 2-layer, controller 4-layer JLC04081H-3313; all 0.8 mm FR-4 ENIG, one-up × two sheets per board; no power adapter",
+      "approval_scope": "No revision-specific approval. Owner approval plus order-screen and factory checks required before order."
     }
   ]
 }

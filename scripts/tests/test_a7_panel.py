@@ -130,15 +130,16 @@ class PanelTests(unittest.TestCase):
             P.build(ROOT / 'engineering/a7/jlc-package/panels/tmp-out')
         self.assertFalse((ROOT / 'engineering/a7/jlc-package/panels/tmp-out').exists())
 
-    def test_page_shows_both_routes_and_keeps_the_decision_open(self):
+    def test_page_points_to_current_r5d_sets_and_keeps_order_blocked(self):
         text = (ROOT / 'doc/src/content/docs/project/jlc-order-package.mdx').read_text()
-        for n in BOARDS:
-            self.assertIn(f'{n}-gerbers-DRYRUN.zip', text)
-            self.assertIn(f'{n}-panel-gerbers-DRYRUN.zip', text)
-        self.assertIn('リポジトリで面付け（準備済み・未リリース）', text)
-        self.assertIn('`assembly:panel-route`', text)
-        self.assertNotIn('まだ作っていない', text)
-        self.assertNotIn('まだ作っていません', text)
+        idx = json.loads((ROOT / 'engineering/a7/jlc-package/package-sets.json').read_text())
+        self.assertIn(idx['current'] + '/README.md', text)
+        self.assertIn('発注保留', text)
+        guide = (ROOT / idx['current'] / 'README.md').read_text()
+        for board in ('left', 'right', 'controller'):
+            for suffix in ('.zip', '-BOM.csv', '-CPL.csv'):
+                self.assertIn(f'{board}/{board}-panel{suffix}', guide)
+        self.assertNotIn('power_adapter-panel.zip', guide)
 
     def test_receipt_covers_gerbers_and_drills_for_every_board(self):
         r = json.loads((ROOT / P.OUT / 'build-receipt.json').read_text())

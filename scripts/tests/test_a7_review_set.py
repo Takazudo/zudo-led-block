@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[2]
 spec = importlib.util.spec_from_file_location('review_set', ROOT / 'scripts/a7_review_set.py')
 R = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(R)
-CURRENT = json.loads((ROOT / R.PKG / 'package-sets.json').read_text())['current']
+CURRENT = 'engineering/a7/jlc-package/review/2026-11-22'  # v1 frozen set, retained byte-for-byte
 
 
 @unittest.skipIf(CURRENT is None, 'no current review set')

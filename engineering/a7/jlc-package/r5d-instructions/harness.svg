@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 380" width="860" height="380">
+<title>A7-3HP-R5D 電源ハーネスとSH4接続</title>
+<rect width="860" height="380" fill="white"/>
+<g font-family="sans-serif" fill="#172237">
+<text x="22" y="31" font-size="21">R5D　生電源の3芯配線（1台分）</text>
+<text x="22" y="71">左 J3・F面　赤ストライプ = 1番 −12 V</text>
+<text x="535" y="71">制御 J5・B面を正面視</text>
+<text x="22" y="106">左 F面のランド位置　KiCad (x, y) mm・下が +y</text>
+<g font-size="16">
+<text x="22" y="148">J3.5 → TP1 (+)　(−3.40, 52.15)</text>
+<text x="22" y="194">J3.2/3/4 → TP2 (G)　(−3.40, 54.45)</text>
+<text x="22" y="240">J3.1 → TP3 (−)　(−3.40, 56.75)</text>
+</g>
+<g fill="none" stroke-linejoin="round" stroke-width="3">
+<path d="M340 142 H545 V113 H588 V142" stroke="#9f341e"/>
+<path d="M340 188 H660 V142" stroke="#303744"/>
+<path d="M340 234 H732 V142" stroke="#30588d"/>
+</g>
+<g fill="#ead398" stroke="#674d23">
+<rect x="333" y="136" width="14" height="12"/><rect x="333" y="182" width="14" height="12"/><rect x="333" y="228" width="14" height="12"/>
+<rect x="577" y="132" width="22" height="20"/><circle cx="660" cy="142" r="10"/><circle cx="732" cy="142" r="10"/>
+</g>
+<text x="566" y="174">1 (+)</text><text x="644" y="174">2 (G)</text><text x="716" y="174">3 (−)</text>
+<text x="22" y="283">各線は左ランドに手はんだ、メス端を裏面 J5 に挿入。TP表示は図面上の識別子。</text>
+<text x="22" y="325">SH4①　制御 J3 → 左 J1　　SH4②　左 J2 → 右 J1　　右 J2 は開放</text>
+<text x="22" y="354">SH4 は保護・制御後の VLED とデータ用。生電源用の J3（左）と区別する。</text>
+</g></svg>

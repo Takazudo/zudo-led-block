@@ -7,7 +7,6 @@ Run from a checkout at /repo in the pinned image, with an external writable outp
 import argparse
 from collections import Counter, defaultdict
 import csv
-import hashlib
 import json
 from pathlib import Path
 import re
@@ -43,7 +42,10 @@ def board_plan(name):
     rows = json.loads((ROOT / jlc.LEDGER).read_text())['population']
     assembly = {r['ref']: r for r in rows if r['board'] == old_name and r['population'] == 'FITTED' and r['ref'] not in HAND[name]}
     footprints = {f['ref']: f for f in facts['footprints']}
-    if set(assembly) | HAND[name] | LANDS[name] != set(footprints):
+    mechanical = {r for r, f in footprints.items() if name == 'left' and r == 'H1'
+                  and f['footprint'] == 'R5D:GuideKey_NPTH_1.4'
+                  and {'exclude_from_bom', 'exclude_from_pos_files'} <= set(f['flags'])}
+    if set(assembly) | HAND[name] | LANDS[name] | mechanical != set(footprints):
         raise ValueError(f'{name}: incomplete population classification')
     for ref, line in assembly.items():
         f = footprints[ref]
@@ -76,6 +78,7 @@ def board_plan(name):
             blocked[side].append((cursor-start, end-start))
     facts['edge_keepouts'] = blocked
     lay = panel.layout(b, facts, footprints)
+    lay['stable_feature_ids'] = True
     if lay['drc_waivers'] or lay['tabs_per_copy']['1'] < 2:
         raise ValueError(f'{name}: panel retention needs review')
     return lay, footprints, assembly
@@ -179,6 +182,8 @@ def build_board(name, output, work, stamp):
     for ext in ('.kicad_pro', '.kicad_dru'):
         if src.with_suffix(ext).is_file():
             shutil.copyfile(src.with_suffix(ext), dst.with_suffix(ext))
+    table = (src.parent / 'fp-lib-table').read_text()
+    (panel_dir / 'fp-lib-table').write_text(table.replace('${KIPRJMOD}', str(src.parent)))
     run(sys.executable, work.parent / 'build-panel.py', spec, dst)
     for kind, pcb, data, offset in [('single', src, single, [0, 0]), ('panel', dst, panel_dir, lay['copies'][0]['offset_mm'])]:
         stem = f'{name}-{kind}'
@@ -210,10 +215,12 @@ def build_board(name, output, work, stamp):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--out', required=True, type=Path)
-    parser.add_argument('--source-commit', required=True)
+    parser.add_argument('--source-manifest', type=Path, required=True,
+                        help='git-proven inputs produced by r5d_package_verify.py manifest')
     parser.add_argument('--date', required=True, help='YYYY-MM-DD for reproducible creation metadata')
     args = parser.parse_args()
-    if not re.fullmatch('[a-f0-9]{40}', args.source_commit) or not re.fullmatch(r'\d{4}-\d\d-\d\d', args.date):
+    inputs = json.loads(args.source_manifest.read_text())
+    if not re.fullmatch('[a-f0-9]{40}', inputs['source_commit']) or not re.fullmatch(r'\d{4}-\d\d-\d\d', args.date):
         parser.error('expected full source SHA and ISO date')
     if subprocess.check_output(['kicad-cli', 'version'], text=True).strip() != '10.0.8':
         parser.error('pinned KiCad 10.0.8 required')
@@ -229,13 +236,23 @@ def main():
             (args.out / n).mkdir()
             (base / n).mkdir()
             ids[n] = {e: jlc.sha(ROOT / R5D / n / f'{n}.{e}') for e in ('kicad_pcb', 'kicad_sch')}
+            if ids[n] != inputs['boards'][n]:
+                raise ValueError(f'{n}: working input differs from source commit manifest')
             items = build_board(n, args.out / n, base / n, args.date + 'T00:00:00+00:00')
             counts.update(list(items.values()) * 2)
-    write_json(args.out / 'identities.json', dict(revision='A7-3HP-R5D', source_commit=args.source_commit,
+    write_json(args.out / 'identities.json', dict(revision='A7-3HP-R5D', source_commit=inputs['source_commit'],
                image=json.loads((ROOT / panel.PROFILE).read_text())['image'], boards=ids))
     write_json(args.out / 'quantities.json', dict(boards={**dict.fromkeys(BOARDS, 2), 'power_adapter': 0}, factory_placed=counts))
-    files = sorted(p for p in args.out.rglob('*') if p.is_file())
-    (args.out / 'SHA256SUMS').write_text(''.join(f'{jlc.sha(f)}  {f.relative_to(args.out)}\n' for f in files))
+    for name in ('README.md', 'harness.svg'):
+        shutil.copyfile(ROOT / 'engineering/a7/jlc-package/r5d-instructions' / name, args.out / name)
+
+
+def add_readback(folder):
+    # Run outside the KiCad image with the pinned optical requirements installed.
+    output = subprocess.check_output([sys.executable, str(ROOT / 'scripts/r5d_package_readback.py'), str(folder)])
+    (folder / 'readback.json').write_bytes(output)
+    files = sorted(p for p in folder.rglob('*') if p.is_file() and p.name != 'SHA256SUMS')
+    (folder / 'SHA256SUMS').write_text(''.join(f'{jlc.sha(f)}  {f.relative_to(folder)}\n' for f in files))
 
 
 if __name__ == '__main__':

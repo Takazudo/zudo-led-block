@@ -4,12 +4,12 @@
   "order_eligibility": "BLOCKED",
   "prototype_route_binding": "HOLD: readiness gate owner_prototype_route (the recorded approval does not match the current identities)",
   "current_package": {
-    "path": "engineering/a7/jlc-package/review/2026-11-22",
+    "path": "engineering/a7/jlc-package/review/2026-12-02",
     "status": "REVIEW_ONLY_NOT_FOR_ORDER",
     "boards": {
-      "controller": "d83691d6590e013b2a66957b61d76ba2f68bedaaec04789326e1215b2d1bdb2b",
-      "led_leaf": "bcf2e35d767221f5a9db0cd16769a2e503a672f522fd4f32f78012cdeb494cf9",
-      "power_adapter": "b0f071f2730afdfd3d29de2176b1cce5f90b0c0726d14fd15501e27f90d95187"
+      "controller": "662e9bce6b798ccb75cc530d60d2ebd00c20ab06c030d94821da6bbbaed2b917",
+      "left": "e243b8079fc38c2426d037fa4210008d5dbe9d9076c5947cf0cd6b9676ed7e59",
+      "right": "fe41ba5fe3f3c739b3a6f51a3dfc465893080ff171a938ab979ed1f9fa4068d4"
     }
   },
   "historical_packages": [
@@ -23,6 +23,17 @@
       "settings": "controller 1.6 mm 4-layer, LED leaf 0.6 mm 2-layer (A5 leaf file), power adapter 1.6 mm 2-layer",
       "approval_scope": "The 2026-11-12/13 owner prototype-route approvals in qualification/approvals/ bind these old identities only; they do not carry to any later board.",
       "superseded_by_change": "PR #88 (0.8 mm rigid FR-4 redesign, merged 6f6e8ea): new controller and LED leaf boards"
+    },
+    {
+      "path": "engineering/a7/jlc-package/review/2026-11-22",
+      "boards": {
+        "controller": "d83691d6590e013b2a66957b61d76ba2f68bedaaec04789326e1215b2d1bdb2b",
+        "led_leaf": "bcf2e35d767221f5a9db0cd16769a2e503a672f522fd4f32f78012cdeb494cf9",
+        "power_adapter": "b0f071f2730afdfd3d29de2176b1cce5f90b0c0726d14fd15501e27f90d95187"
+      },
+      "settings": "controller 0.8 mm 4-layer JLC04081H-3313 ENIG, LED leaf 0.8 mm 2-layer ENIG, power adapter A5 1.6 mm 2-layer (finish/colour/material on hold)",
+      "approval_scope": "None recorded. Becomes PROTOTYPE_UPLOAD_APPROVED only after an owner prototype-route approval for the identity set in its identities.json is recorded in qualification/records.json.",
+      "superseded_by_change": "A7-3HP-R5D independent left and right LED boards and new rear controller connector"
     }
   ],
   "modules": 2,
@@ -1945,5 +1956,6 @@
       "text": "PJ-324M terminal 4/5 function is not confirmed. The owner waived the pre-order continuity test and accepted the risk (2026-11-12, jack-tip-test-waiver): if terminal 5 is the tip, both jacks fail and the controller needs a revision. The check stays as a first-article check on the assembled boards.",
       "ja": "PJ-324M の端子 4/5 の機能は未確認。オーナーは発注前の導通試験を見送り、リスクを受け入れた（2026-11-12、jack-tip-test-waiver）。端子 5 が tip なら両方のジャックが働かず、制御基板の改版が要る。確認は組み立て済み基板の初品検査として残る。"
     }
-  ]
+  ],
+  "legacy_board_scope": "The boards, parts, panel comparison and blockers below document the previous electronics only. Use current_package and order-form-checklist.json for R5D."
 }

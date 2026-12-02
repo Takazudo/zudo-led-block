@@ -1,0 +1,242 @@
+{
+  "board": "left",
+  "copies": [
+    {
+      "copy": 1,
+      "offset_mm": [
+        18.39,
+        7.0
+      ],
+      "outline_mm": [
+        12.69,
+        7.0,
+        27.39,
+        89.5
+      ],
+      "slot_mm": [
+        5.0,
+        5.0,
+        29.39,
+        91.5
+      ],
+      "suffix": ""
+    }
+  ],
+  "drc_waivers": {},
+  "fiducials": {
+    "centres_mm": [
+      [
+        21.0,
+        3.85
+      ],
+      [
+        49.0,
+        3.85
+      ],
+      [
+        21.0,
+        92.65
+      ]
+    ],
+    "diameter_mm": 1.0,
+    "mask_opening_mm": 2.0,
+    "sides": [
+      "F"
+    ]
+  },
+  "mouse_bites": {
+    "centres_mm": [
+      [
+        18.765,
+        6.7
+      ],
+      [
+        19.615,
+        6.7
+      ],
+      [
+        20.465,
+        6.7
+      ],
+      [
+        21.315,
+        6.7
+      ],
+      [
+        22.165,
+        6.7
+      ],
+      [
+        23.015,
+        6.7
+      ],
+      [
+        12.39,
+        57.475
+      ],
+      [
+        12.39,
+        58.325
+      ],
+      [
+        12.39,
+        59.175
+      ],
+      [
+        12.39,
+        60.025
+      ],
+      [
+        12.39,
+        60.875
+      ],
+      [
+        12.39,
+        61.725
+      ],
+      [
+        27.69,
+        14.595
+      ],
+      [
+        27.69,
+        15.445
+      ],
+      [
+        27.69,
+        16.295
+      ],
+      [
+        27.69,
+        17.145
+      ],
+      [
+        27.69,
+        17.995
+      ],
+      [
+        27.69,
+        18.845
+      ],
+      [
+        27.69,
+        77.655
+      ],
+      [
+        27.69,
+        78.505
+      ],
+      [
+        27.69,
+        79.355
+      ],
+      [
+        27.69,
+        80.205
+      ],
+      [
+        27.69,
+        81.055
+      ],
+      [
+        27.69,
+        81.905
+      ]
+    ],
+    "diameter_mm": 0.6,
+    "gap_mm": 0.25
+  },
+  "notes": [
+    "Frame cut back by the courtyard overhang plus 1 mm (proposed) at J3; tabs away from those parts where at least 2 tabs fit, otherwise kept clear of pads only (see the panel notes)."
+  ],
+  "panel_mm": [
+    70,
+    96.5
+  ],
+  "pcb": "engineering/a7/electronics/r5d/left/left.kicad_pcb",
+  "pcb_sha256": "e243b8079fc38c2426d037fa4210008d5dbe9d9076c5947cf0cd6b9676ed7e59",
+  "rules": {
+    "between_copies_mm": null,
+    "edge_gap_mm": {
+      "bottom": 2.0,
+      "left": 7.69,
+      "right": 2.0,
+      "top": 2.0
+    },
+    "proposed": [
+      "fiducial mask opening",
+      "fiducial x positions (0.3 / 0.7 of the panel width)",
+      "tooling-hole inset",
+      "tab positions and count",
+      "tab part clearance",
+      "overhang margin"
+    ],
+    "rail_mm": 5.0,
+    "tab_mm": 5.0,
+    "tab_part_clearance_mm": 1.0
+  },
+  "stable_feature_ids": true,
+  "tabs": [
+    {
+      "copy": 1,
+      "edge": "top",
+      "rect_mm": [
+        18.39,
+        5.0,
+        23.39,
+        7.0
+      ]
+    },
+    {
+      "copy": 1,
+      "edge": "left",
+      "rect_mm": [
+        5.0,
+        57.1,
+        12.69,
+        62.1
+      ]
+    },
+    {
+      "copy": 1,
+      "edge": "right",
+      "rect_mm": [
+        27.39,
+        14.22,
+        29.39,
+        19.22
+      ]
+    },
+    {
+      "copy": 1,
+      "edge": "right",
+      "rect_mm": [
+        27.39,
+        77.28,
+        29.39,
+        82.28
+      ]
+    }
+  ],
+  "tabs_per_copy": {
+    "1": 4
+  },
+  "tier": "STANDARD",
+  "tooling_holes": {
+    "centres_mm": [
+      [
+        3.5,
+        2.5
+      ],
+      [
+        66.5,
+        2.5
+      ],
+      [
+        3.5,
+        94.0
+      ]
+    ],
+    "diameter_mm": 2.0
+  }
+}
