@@ -10,7 +10,9 @@ sidebar_position: 4
 
 1. チェックリストで3枚の PCB SHA-256、生成元コミット、製造出力の `SHA256SUMS` を確認します。版が一致するセットを指定して、本人が2台限りの試作を承認します。製造セットが未確定、または本人承認が未記録の間は発注保留です。
 2. 奥行き目標は30 mmです。モデルは左5Pの裸ピンで40.54 mm、IDC外装で41.44 mm、リボンを10 mm直出しすると51.46 mmです。本人が試作に使うラックと許容奥行きを選びます。基板や5P／3P方式の変更が必要なら設計・製造ファイルを再レビューします。[設計判断 #96](https://github.com/Takazudo/zudo-led-block/issues/96)
-3. JLC注文画面で左右・制御の基板層数、0.8 mm、積層、表面処理、マスク、実装面、面付け、製造枚数と実装台数を確認します。C134375（制御D3）は2個必要です。調達表の観測日と、注文時の実装可能在庫・不足時の調達経路を確認します。秋月112986の切り分けと3本の手はんだ線は手組み工程に含めます。実装プレビューでは裏面J5の位置に工場部品が載っていないこと、D1/D2など極性部品の向きも照合します。
+3. JLC注文画面で左右・制御の基板層数、0.8 mm、積層、表面処理、マスク、実装面、面付け、製造枚数と実装台数を確認します。C134375（制御D3）は2個必要です。2026-12-02 のJLC掲載在庫は11,754個で、注文時に引当とロス分を確認します。秋月112986の切り分けと3本の手はんだ線は手組み工程に含めます。実装プレビューでは裏面J5の位置に工場部品が載っていないこと、D1/D2など極性部品の向きも照合します。
+
+手組みの材料、ランドへの線付け、着脱キーの向きは、[2台分の手配表](https://github.com/Takazudo/zudo-led-block/blob/main/engineering/a7/procurement/leaf-power-r5.md)、[機構図と組立手順](https://github.com/Takazudo/zudo-led-block/blob/main/engineering/a7/mechanical/leaf-power-r5.md)、[支持部品のOpenSCAD正本](https://github.com/Takazudo/zudo-led-block/blob/main/engineering/a7/mechanical/r5d-support.scad) を参照してください。
 
 ## 初号機の実測
 
