@@ -41,7 +41,7 @@ def geometry_line(kind, layer, a, b, width):
 
 def text(label, xy, size, angle=0):
     return (f'(gr_text "{label}" (at {point(xy)} {angle}) (layer "F.SilkS") '
-            f'(uuid "{uid(label)}") (effects (font (size {size} {size}) (thickness 0.1))))')
+            f'(uuid "{uid(label)}") (effects (font (size {size} {size}) (thickness 0.15))))')
 
 
 def tracks(net, layer, points, width=.5):
@@ -93,6 +93,22 @@ def footprint(name, ref=None, xy=None, nets=()):
             binding = f' (net "{nets[i]}") (pinfunction "{function}") (pintype "passive")'
         parts.append(f'(pad "{i+1}" {shape} {geometry}{binding} (uuid "{uid(key+"pad"+str(i+1))}"))')
     return "\n\t".join(parts) + "\n)"
+
+
+def key_bore(instance=False):
+    name = "R5D:GuideKey_NPTH_1.4" if instance else "GuideKey_NPTH_1.4"
+    header = (f'(layer "F.Cu") (uuid "{uid("H1")}") (at -1.275 54)'
+              if instance else '(version 20260206) (generator "r5d_leaf_boards") (layer "F.Cu")')
+    ref = "H1" if instance else "REF**"
+    return (f'(footprint "{name}" {header}\n'
+            f'  (property "Reference" "{ref}" (at 0 0) (layer "F.Fab") (hide yes) '
+            f'(uuid "{uid(name+"/Reference")}") (effects (font (size 1 1))))\n'
+            f'  (property "Value" "GuideKey_NPTH_1.4" (at 0 0) (layer "F.Fab") (hide yes) '
+            f'(uuid "{uid(name+"/Value")}") (effects (font (size 1 1))))\n'
+            '  (attr board_only exclude_from_pos_files exclude_from_bom)\n'
+            '  (pad "" np_thru_hole circle (at 0 0) (size 1.4 1.4) (drill 1.4) '
+            f'(layers "*.Cu" "*.Mask") (uuid "{uid(name+"/hole")}")))')
+
 
 
 def reposition_base(source):
@@ -152,7 +168,7 @@ def update_optical_mask(source):
             r = xy_nm(via,"size")[0]//2 + nm(settings["via_margin_mm"])
             protected.append((u-r,v-r,u+r,v+r))
         if side == "F":
-            protected.append(tuple(map(nm,(7.68,39,9,45))))  # R5D side mark
+            protected.append(tuple(map(nm,(7.45,38.5,9,45.5))))  # R5D side mark
         # The new power tab has solder mask across its rear region, with
         # ordinary footprint apertures on header pins and bare solder lands.
         for a,b,c,d in complement_rectangles((0,0,nm(9),nm(82.5)),protected):
@@ -184,24 +200,23 @@ def build():
     library = DEST/"R5D.pretty"
     outputs = {library/(name+".kicad_mod"): footprint(name)+"\n"
                for name in ("PH_1x05_RA","SolderLand")}
+    outputs[library/"GuideKey_NPTH_1.4.kicad_mod"] = key_bore()+"\n"
     source = reposition_base(source)
-    outputs[DEST/"right/right.kicad_pcb"] = update_optical_mask(append(source,[text("R5D-R",(8.35,42),.8,90)]))
+    outputs[DEST/"right/right.kicad_pcb"] = update_optical_mask(append(source,[text("R5D-R",(8.25,42),1.0,90)]))
     board = source
     rear_edge = r'\t\(gr_line\n\t\t\(start 0 0\)\n\t\t\(end 0 82.5\).*?\n\t\)'
     board,count = re.subn(rear_edge,"",board,flags=re.S)
     if count != 1:
         raise ValueError("Expected one continuous A7 leaf rear edge")
-    nodes = []
-    for outline in [
-            [(0,0),(0,33.5),(-5.7,33.5),(-5.7,58.5),(0,58.5),(0,82.5)],
-            [(-.7,53.6),(-1.85,53.6),(-1.85,54.4),(-.7,54.4),(-.7,53.6)]]:
-        for a,b in zip(outline,outline[1:]):
-            nodes.append(geometry_line('gr_line','Edge.Cuts',a,b,.05))
+    nodes = [key_bore(instance=True)]
+    outline = [(0,0),(0,33.5),(-5.7,33.5),(-5.7,58.5),(0,58.5),(0,82.5)]
+    for a,b in zip(outline,outline[1:]):
+        nodes.append(geometry_line('gr_line','Edge.Cuts',a,b,.05))
     nodes.append(footprint("PH_1x05_RA","J3",(-2.1,37.42),INPUT_NETS))
     for i, (y,net) in enumerate([(52.15,POSITIVE),(54.45,GROUND),(56.75,NEGATIVE)],1):
         nodes.append(footprint("SolderLand",f"TP{i}",(-3.4,y),[net]))
-    nodes.extend([text("R5D-L",(8.35,42),.8,90),
-                  text("RED STRIPE −12V",(-.55,40.15),.8,90),
+    nodes.extend([text("R5D-L",(8.25,42),1.0,90),
+                  text("−12V",(-.53,37.9),1.0,90),
                   geometry_line("gr_line","F.SilkS",(-1.4,35.3),(-5.5,35.3),.24)])
     nodes.extend(tracks(POSITIVE,"F.Cu",[(-2.1,47.58),(-3.4,48.88),(-3.4,52.15)]))
     nodes.extend(tracks(GROUND,"F.Cu",[(-2.1,39.96),(-2.1,42.5),(-2.1,45.04)]))

@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 
 from a7_jlc_package import kid, kids, nums, parse_sexp, to_board
-from a7_leaf_power import CONTRACT, model
+from a7_leaf_power import CONTRACT, KEY_HOLE, model
 
 BASE = Path(__file__).resolve().parents[1] / "engineering/a7/electronics"
 
@@ -77,7 +77,7 @@ def check_board(name, board, baseline, shapes):
     outline = edge_lines(baseline)
     by_name = {p[0]:p for p in shapes}
     if name in ("left","right"):
-        extra = {"J3","TP1","TP2","TP3"} if name=="left" else set()
+        extra = {"J3","TP1","TP2","TP3","H1"} if name=="left" else set()
         require(set(footprints),set(old)|extra,name+" component set")
         for ref,fp in old.items():
             old_id,layer,at,pads=pose(fp)
@@ -89,21 +89,21 @@ def check_board(name, board, baseline, shapes):
         if name == "right":
             require(edges,outline,"right outline")
             return
-        # The four rectangular tab pieces define its outside and its key void.
-        regions = sorted(projected(p,name) for p in shapes if p[0]=="左張出し")
-        x0,y0 = min(r[0] for r in regions), min(r[1] for r in regions)
-        x1,y1 = max(r[2] for r in regions), max(r[3] for r in regions)
-        middle = sorted(r for r in regions if r[1]>y0 and r[3]<y1)
-        if len(middle)!=2:
-            raise ValueError("Expected one rectangular void in the left tab")
-        a,b=middle
-        require((a[1],a[3]),(b[1],b[3]),"key slot Y bounds")
-        hole=perimeter([(a[2],a[1]),(b[0],b[1]),(b[0],b[3]),(a[2],a[3])])
+        x0,y0,x1,y1 = projected(by_name["左張出し"], name)
+        hole = footprints["H1"]
+        pad, = kids(hole, "pad")
+        yy, zz, diameter = KEY_HOLE
+        expected_xy = point(28.4-zz, yy-22.5)
+        hole_xy = to_board(nums(kid(hole,"at")), *nums(kid(pad,"at"))[:2])
+        require(point(*hole_xy), expected_xy, "key hole centre")
+        require(pad[1:4], ["", "np_thru_hole", "circle"], "unplated round key hole")
+        require(nums(kid(pad,"drill")), [diameter], "key hole diameter")
+        require(nums(kid(pad,"size")), [diameter,diameter], "copper-free key hole")
         outline.remove(segment((x1,0),(x1,82.5)))
         outline.update(segment(p,q) for p,q in zip(
             [(x1,0),(x1,y0),(x0,y0),(x0,y1),(x1,y1)],
             [(x1,y0),(x0,y0),(x0,y1),(x1,y1),(x1,82.5)]))
-        require(edges,outline|hole,"left profile and unplated key slot")
+        require(edges,outline,"left profile")
         for i,land in enumerate(("L+","L0","L−"),1):
             fp=footprints[f"TP{i}"]
             pad,=kids(fp,"pad")
@@ -154,17 +154,16 @@ def main():
             else:
                 raise ValueError(f"{name}: {description} control escaped detection")
         if name=="left":
-            # Mutate only the parsed board in memory. A moved slot must fail.
-            edge=next(e for e in kids(pcb,"gr_line") if all(-2 < coord < 0 and 52 < y < 55
-                for coord,y in (nums(kid(e,"start")),nums(kid(e,"end")))))
-            kid(edge,"start")[1]="-0.9"
+            # Move the actual drilled hole while retaining the projected model datum.
+            hole = parts(pcb)["H1"]
+            kid(hole,"at")[1] = "-0.9"
             try:
                 check_board(name,pcb,baseline,shapes)
             except ValueError as exc:
-                if "key slot" not in str(exc):
+                if "key hole centre" not in str(exc):
                     raise
             else:
-                raise ValueError("Moved-slot control escaped detection")
+                raise ValueError("Moved-hole control escaped detection")
         if name=="controller":
             j5=parts(pcb)["J5"]
             at=kid(j5,"at")
@@ -179,7 +178,7 @@ def main():
                     raise
             else:
                 raise ValueError("Reversed J5 control escaped detection")
-    print("PASS R5D PCB plan views, assembly coordinates, old-board, swapped-leaf, moved-slot and reversed-J5 controls")
+    print("PASS R5D PCB plan views, assembly coordinates, old-board, swapped-leaf, moved-hole and reversed-J5 controls")
 
 
 if __name__=="__main__":
