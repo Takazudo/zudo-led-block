@@ -5,6 +5,33 @@ description: "A7 (3HP / 0.8 mm / FR-4) の発注準備で、オーナーにし�
 sidebar_position: 4.5
 ---
 
+## A7-3HP-R5D 初回2台
+
+発注判定は **BLOCKED** です。対象は左2枚、右2枚、制御2枚、独立電源アダプタ0枚です。
+
+| 基板 | PCB SHA-256 |
+|---|---|
+| left | `9ce257ed24e42bd9fcc106ddf9597c1c546dfab73247186ace8c432482d4c32a` |
+| right | `9eaa6264cc7c02bd4beed85abc24ae2164df6a5e7147cb0b74e6ac7f99783de8` |
+| controller | `5635b425d9d96664b63d5dcfe01916efa2ed8fb07368015b2568655dd16ef9fe` |
+
+この3枚と一致する製造セットが現行の索引にありません。発注に使えるファイルは未確定です。
+
+発注前に必要な記録
+
+- 3枚の基板版と一致する製造セットと読戻し結果
+- このセットと数量に対する本人の試作承認
+- JLC注文画面での実装数・基板条件・部品供給・配置と最終見積の照合記録
+
+[基板別のファイル・注文条件](/docs/project/jlc-order-package/) · [初号機の実測・量産リリース](/docs/project/next-actions/)
+
+## 旧0.8 mm共通リーフ版の評価記録
+
+以下の手順・数値・判断・ゲート数は旧 `led_leaf`、旧制御基板、独立電源アダプタの構成に属します。R5D への適用には基板・部品・支持と試験条件の再照合が必要です。
+
+<details>
+<summary>旧版の評価計画と未完項目を表示</summary>
+
 :::danger[発注・製造リリースではありません]
 発注ゲートは **BLOCKED** です。このページは準備の一覧で、発注・供給元への連絡・製造承認・通電を許可するものではありません。
 :::
@@ -171,3 +198,6 @@ readiness（`engineering/a7/qualification/readiness.json`）は不足を 44 個�
 ## 物理手順
 
 19 手順の準備物・計器・手順・記録項目・受入値は [procedures.md](https://github.com/Takazudo/zudo-led-block/blob/main/engineering/a7/qualification/procedures.md) にあります。受入値はすべて出典（部品資料の fact、設計記録、仮定の記録）と照合しています。仮定の値（例: 電源ケーブル公差 ±3 mm）と推定の値（例: ジャック軸高さ）は区別して表示します。実施後の記録は `run-templates/` の雛形を使います。すべて NOT_MEASURED のままです。
+
+
+</details>

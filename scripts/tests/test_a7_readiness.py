@@ -371,6 +371,53 @@ class ReadinessTests(unittest.TestCase):
                 self.assertEqual(r['order_eligibility'], 'BLOCKED')
                 self.assertTrue(any('receipt reused across roles' in b for b in r['blockers']), r['blockers'])
 
+    def test_r5d_prototype_binds_cad_file_set_quantity_and_distinct_receipts(self):
+        folder_rel = m.PACKAGE_INDEX.parent / 'review/2026-12-02'
+        folder = self.root / folder_rel
+        folder.mkdir(parents=True)
+        boards = {}
+        for name in m.R5D_BOARDS:
+            directory = self.root / 'engineering/a7/electronics/r5d' / name
+            directory.mkdir(parents=True)
+            boards[name] = {}
+            for ext in ('kicad_pcb', 'kicad_sch'):
+                path = directory / (name + '.' + ext)
+                path.write_text('SYNTHETIC '+name+ext)
+                boards[name][ext] = m.digest(path)
+        entry = {'path': str(folder_rel), 'status': 'REVIEW_ONLY_NOT_FOR_ORDER',
+                 'boards': {name: b['kicad_pcb'] for name, b in boards.items()}}
+        def index():
+            (self.root / m.PACKAGE_INDEX).write_text(json.dumps({'current': str(folder_rel), 'sets': [entry]}))
+        def sums():
+            (folder / 'SHA256SUMS').write_text(''.join(m.digest(folder / name)+'  '+name+'\n'
+                for name in ('identities.json', 'quantities.json', 'test-CPL.csv')))
+        index()
+        (folder / 'identities.json').write_text(json.dumps({'revision': m.R5D, 'source_commit': 'a'*40, 'boards': boards}))
+        (folder / 'quantities.json').write_text(json.dumps({'boards': m.R5D_QUANTITY}))
+        (folder / 'test-CPL.csv').write_text('synthetic output')
+        sums()
+        records = {'owner_prototype_route': {'approval': self.receipts['route']}}
+        def review():
+            return m.r5d_prototype(self.root, records)
+        prototype = review()
+        self.assertEqual(prototype['open_gates'], ['owner_prototype_route', 'order_screen'])
+        binding = prototype['package_binding']
+        records['r5d_prototype'] = {
+            key: {'binding': binding, 'receipt': self.receipts[role]}
+            for key, role in [('owner_prototype_route', 'route'), ('order_screen', 'order_files')]}
+        self.assertIn('prototype_receipts', review()['open_gates'])
+        entry['status'] = 'PROTOTYPE_UPLOAD_APPROVED'
+        index()
+        self.assertEqual(review()['open_gates'], [])
+        (folder / 'test-CPL.csv').write_text('modified placement')
+        with self.assertRaisesRegex(ValueError, 'output checksum mismatch'):
+            review()
+        sums()
+        self.assertEqual(review()['open_gates'], ['owner_prototype_route', 'order_screen'])
+        entry['boards']['left'] = boards['right']['kicad_pcb']
+        index()
+        self.assertIn('current_r5d_package', review()['open_gates'])
+
     def test_valid_blocked_report(self):
         r = self.evaluate()
         self.assertEqual(r['report_validation'], 'VALID')

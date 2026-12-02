@@ -619,5 +619,38 @@
     "pet": "Withdrawn: the owner withdrew transparent PET/FPC on 2026-11-17 (#87); pet-fpc.md and the Q11 supplier questions are history and were never sent. Not a pending alternative.",
     "2hp": "Rejected: the evaluated 2HP arrangement was not adopted in #87 / PR #88; 3HP (14.9 mm) is the current width and the 2HP findings are pinned by CAD tests. Not a pending alternative."
   },
-  "limit": "Schema validation is not measurement authenticity, hardware approval, a release authorization or an order. No order is submitted by this command."
+  "limit": "Schema validation is not measurement authenticity, hardware approval, a release authorization or an order. No order is submitted by this command.",
+  "qualification_scope": "Historical common-leaf and separate-adapter configuration. Its identities, approvals, gates and run templates describe that configuration only.",
+  "active_prototype": {
+    "revision": "A7-3HP-R5D",
+    "boards": {
+      "left": {
+        "kicad_pcb": "9ce257ed24e42bd9fcc106ddf9597c1c546dfab73247186ace8c432482d4c32a",
+        "kicad_sch": "e6feadef7af04b7666769f6a9e36605403f80befbd241b43fbeba8abc15918a8"
+      },
+      "right": {
+        "kicad_pcb": "9eaa6264cc7c02bd4beed85abc24ae2164df6a5e7147cb0b74e6ac7f99783de8",
+        "kicad_sch": "4a2ff3ac0f5fbe3f3472043749d410ec66e3c64d88d1c832c133de5c8c3b4f16"
+      },
+      "controller": {
+        "kicad_pcb": "5635b425d9d96664b63d5dcfe01916efa2ed8fb07368015b2568655dd16ef9fe",
+        "kicad_sch": "3c63391720a5c340346dca98f4f9d279ab87cffc1eed1dbf88515f626d697d83"
+      }
+    },
+    "board_quantities": {
+      "left": 2,
+      "right": 2,
+      "controller": 2,
+      "power_adapter": 0
+    },
+    "package_binding": null,
+    "open_gates": [
+      "current_r5d_package",
+      "owner_prototype_route",
+      "order_screen"
+    ],
+    "order_eligibility": "BLOCKED",
+    "manufacturing_release": "NOT_ESTABLISHED",
+    "physical_results": "NOT_MEASURED"
+  }
 }

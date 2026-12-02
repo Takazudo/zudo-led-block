@@ -4,6 +4,8 @@
 
 レポート検証: VALID。発注適格性: **BLOCKED**。
 
+旧共通リーフ・独立電源アダプタ版の計画と雛形です。R5D の試作判定は readiness.json の active_prototype を参照してください。
+
 ## 共通記録 (Workflow F)
 
 各実施は `run-templates/<手順ID>.json` をコピーし、unit、計器、条件、raw証跡（ファイルとSHA-256）、結果、次の行動を埋めて `records.json` の runs に追加します。雛形の identities と plan_sha256 は生成時点の値です。実施前に `python3 scripts/a7_readiness.py --check` が通ることを確認し、変わっていれば雛形を取り直します。失敗や再加工を上書きせず別 run として追加します。
