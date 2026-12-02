@@ -118,6 +118,8 @@ def edge_blocks(b, facts, fitted, courtyards=True):
                 side = min((('left', x), ('right', w - x), ('top', y), ('bottom', h - y)), key=lambda t: t[1])[0]
                 along = y if side in ('left', 'right') else x
                 blocks[side].append((along - c, along + c))
+    for edge, spans in facts.get('edge_keepouts', {}).items():
+        blocks[edge].extend(spans)
     return blocks
 
 
