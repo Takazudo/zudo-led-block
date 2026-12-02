@@ -107,26 +107,52 @@ def model(c, row):
     box("IDC 10P 参考外装","plug",center-3.5,56.31,face,7,17.38,6.9)
     for column in (-1,1):
         for contact in range(5):
-            box(f"IDC 接点 {contact+1}", "pin",center+column*p/2-.32,65+(contact-2)*p-.32,face+6.89,.64,.64,.03)
+            box(f"IDC 接点 {contact+1} 挿入域", "pin",center+column*p/2-.32,65+(contact-2)*p-.32,face,.64,.64,h["exposed"])
     box("赤線側","mark",center-3.45,56.4,face+6.9,6.9,.5,.02)
     box("リボン直出し仮定","wire",center-3,58.65,face+6.92,6,12.7,10)
     # Four rails leave a through opening around the installed M2 head/nut.
-    for x in (4.25,9.95):
-        box("上支持・縦壁","guide",x,17.4,0,.7,6.2,17)
+    # A 3 mm bearing plate clamps the upper post under the retained front M2
+    # nut. Model the clear 2.4 mm opening, not a block through the screw.
+    for x in (4.95,8.65):
+        box("上支持・M2座", "guide",x,18,0,1.3,5,3)
+    for y in (18,21.7):
+        box("上支持・M2座", "guide",6.25,y,0,2.4,1.3,3)
+    box("上支持・縦壁","guide",4.25,17.4,0,.7,6.2,17)
+    # Slide the retained M2 nut in from +X; two flats constrain its rotation.
+    for z,dz in ((0,3),(4.9,12.1)):
+        box("上支持・縦壁","guide",9.95,17.4,z,.7,6.2,dz)
+    for y in (18,22.6):
+        box("上支持・ナットガイド","guide",4.94,y,2.99,5.71,.41,2.01)
     for y in (17.4,23.0):
         box("上支持・横壁","guide",4.95,y,0,5,.6,17)
     box("上支持・上キャップ受け","guide",4.25,18.1,17,.7,3.7,2)
     box("上支持・延長基板端受け","guide",3.45,23.6,.2,3.5,.4,2.6)
     box("下支持・スイッチ外側","guide",8,112.3,0,2.9,3.6,16.3)
     box("下支持・基板端受け","guide",3.65,111.4,.2,5.5,2.6,1)
+    box("下支持・キャップ脚","guide",7.0,106.3,15.4,.8,.65,2.6)
+    box("下支持・キャップ梁","guide",7.0,106.3,15.4,2.5,7.5,.9)
     box("スイッチ工具空間","tool",4.45,109.95,3.85,1.9,19.05,6.3)
     # Projected guide rail attaches to bottom optical cap. The fork brackets
     # the free board faces at the lower tab corner, with 0.15 mm side play.
-    box("ガイド背骨","guide",7.55,76,29.05,1.1,27.8,1.3)
+    # The key enters along +X *after* the board is seated. Its removable
+    # cheek bolts below the board to the rail; a four-sided sleeve takes load.
+    box("ガイド背骨","guide",7.55,77.3,29.05,1.1,26.5,1.3)
     box("ガイド・下キャップ受け","guide",7.55,103.8,29.8,1.1,1.2,.55)
-    box("ガイド左爪","guide",5.35,76,29.05,1.1,6,1.3)
+    for y in (75.5,76.9):
+        box("ガイド受け・端壁","guide",7.55,y,28.55,1.1,.6,2.4)
+    for z in (28.55,30.25):
+        box("ガイド受け・側壁","guide",7.55,76.1,z,1.1,.8,.55)
+    box("ガイド左爪","guide",5.35,76,29.05,1.1,6.8,1.3)
     box("絶縁ガイド軸方向キー","guide",5.35,76.25,29.25,3.3,.5,.85)
-    box("ガイド連結","guide",5.35,81,29.05,3.3,1,1.3)
+    box("キー着脱板","guide",5.35,81.4,28.9,2.2,6.2,5.2)
+    box("ガイド締結ボス","guide",7.55,81.4,28.9,4,6.2,5.2)
+    # The two longitudinal stops span both 2x5 row choices. They reach the
+    # back face of the reference housing before an offset pin can engage.
+    box("IDCガード・台座","guide",7.55,77,29.05,4.35,1.2,1.3)
+    box("IDCガード・柱","guide",10.7,77,29.05,1.2,1.2,7.95)
+    box("IDCガード・梁","guide",10.7,54.8,35,1.2,23.4,2)
+    for y in (54.8,74.0):
+        box("IDC端ストッパー","guide",4.6,y,35,7.3,1.2,6.44)
     for envelope in protection_diode_envelopes():
         box(*envelope)
     jface = 35-h["bend_to_body"]-h["body_depth"]
@@ -204,6 +230,12 @@ def geometry_check(shapes):
         for base in data["parts"]:
             if base["part"] in RETIRED or base["part"].endswith("_60.8"):
                 continue
+            # The wide head is outside the panel. Only the Ø2 shank passes
+            # through the new bearing plate (build_a7_mechanical.py).
+            if addition[0]=="上支持・M2座" and base["part"]=="M2_front_screw_20.5":
+                if intersects(addition,("M2 shank","",(6.45,19.5,-2.3),(8.45,21.5,5.7))):
+                    raise ValueError("上支持 × M2")
+                continue
             if intersects(addition,(base["part"],"",base["bbox_min"],base["bbox_max"])):
                 if base["part"]=="controller_to_left_leaf_sh4" and not any(intersects(addition,t) for t in sh4_triangles()):
                     continue
@@ -227,7 +259,23 @@ def geometry_check(shapes):
         raise ValueError("下支持 × 操作工具")
 
 
+KEY_PIECES = {"ガイド左爪", "絶縁ガイド軸方向キー", "キー着脱板"}
+
+
+def check_removable_key(parts):
+    # Slide the cheek out to -X until the end of its key clears the PCB.
+    # Test the entire continuous swept box of every moving solid.
+    fixed = [p for p in parts if p[0] not in KEY_PIECES]
+    for piece in (p for p in parts if p[0] in KEY_PIECES):
+        name,kind,lo,hi = piece
+        sweep = (name,kind,(lo[0]-5,lo[1],lo[2]),hi)
+        for other in fixed:
+            if intersects(sweep,other):
+                raise ValueError(f"キー着脱経路 {name} × {other[0]}")
+
+
 def check_key_and_contacts(parts, mode):
+    check_removable_key(parts)
     tab = [p for p in parts if p[0]=="左張出し"]
     key = next(p for p in parts if p[0]=="絶縁ガイド軸方向キー")
     for dz,expected_contact in ((0,False),(-.14,False),(.14,False),(-.16,True),(.16,True)):
@@ -240,6 +288,17 @@ def check_key_and_contacts(parts, mode):
     for pin,socket in zip(pins,selected,strict=True):
         if any(abs((pin[2][i]+pin[3][i])-(socket[2][i]+socket[3][i]))>1e-6 for i in (0,1)):
             raise ValueError("IDC嵌合列とピン中心")
+        if abs(socket[2][2] - 34.54)>1e-6 or abs(pin[3][2] - socket[3][2])>1e-6:
+            raise ValueError("IDCピン挿入域")
+    housing = next(p for p in parts if p[0]=="IDC 10P 参考外装")
+    stops = [p for p in parts if p[0]=="IDC端ストッパー"]
+    tip = max(p[3][2] for p in pins)
+    for shift in (-2.54,2.54):
+        # Translate until the housing front reaches the furthest pin tip.
+        moved = (housing[0],housing[1],(housing[2][0],housing[2][1]+shift,tip),
+                 (housing[3][0],housing[3][1]+shift,tip+housing[3][2]-housing[2][2]))
+        if not any(intersects(moved,stop) for stop in stops):
+            raise ValueError("IDC 1ピッチずれを阻止できない")
     if len(pins)!=5 or len(contacts)!=10:
         raise ValueError("IDC接点数")
 
@@ -321,6 +380,63 @@ start.onclick=async()=>{start.disabled=true;host.hidden=false;statusText.textCon
 """
 
 
+def support_scad(contract):
+    """Build the shop geometry from the same solids used by the clearance tests."""
+    def fmt(values):
+        return "[" + ",".join(f"{v:.3f}" for v in values) + "]"
+
+    shapes,_ = model(contract,"inner")
+    lines = [
+        '// A7-3HP-R5D: millimetres in assembly coordinates.',
+        '// Regenerate using python3 scripts/a7_leaf_power.py.',
+        '// See leaf-power-r5.md for the three OpenSCAD export commands.',
+        'part = "lower"; // [upper,lower,key]',
+        '$fn = 48;',
+        'module clamp_bore() {',
+        '    translate([4.5,84.5,31.5]) rotate([0,90,0]) cylinder(h=8,d=1.8);',
+        '}',
+        'module nut_pocket() {',
+        '    // M1.6 rear-entry pocket, 3.2 mm AF + 0.2 mm clearance.',
+        '    translate([10.05,84.5,31.5]) rotate([0,90,0])',
+        '        cylinder(h=2,d=3.4/cos(30),$fn=6);',
+        '}',
+    ]
+    for group in ('upper','lower','key'):
+        lines.extend([f'module {group}() {{','  difference() {','    union() {'])
+        if group == 'upper':
+            lines.extend(['      // Retain the cap above Z19; the earlier adapter boss is obsolete.',
+                          '      intersection() {',
+                          '        import("exports/3hp/top_leaf_adapter_cap.stl");',
+                          '        translate([-1,10,19.001]) cube([17,25,16]);',
+                          '      }'])
+        if group == 'lower':
+            lines.append('      import("exports/3hp/bottom_leaf_cap.stl");')
+        for name,kind,low,high in shapes:
+            if kind != 'guide':
+                continue
+            expected = 'upper' if name.startswith('上支持') else 'key' if name in KEY_PIECES else 'lower'
+            if expected != group:
+                continue
+            lo,hi=list(low),list(high)
+            # Provide positive overlap at the two STL union interfaces only.
+            if name in ('下支持・キャップ脚','上支持・上キャップ受け'):
+                hi[2] += .05
+            if name == 'ガイド・下キャップ受け':
+                lo[2] -= .05
+
+            size = [b-a for a,b in zip(lo,hi)]
+            lines.append(f'      translate({fmt(lo)}) cube({fmt(size)});  // {name}')
+        lines.append('    }')
+        if group in ('lower','key'):
+            lines.append('    clamp_bore();')
+        if group == 'lower':
+            lines.append('    nut_pocket();')
+        lines.extend(['  }','}'])
+    lines.extend(['if (part == "upper") upper();','else if (part == "lower") lower();',
+                  'else if (part == "key") key();','else assert(false,"unknown support part");'])
+    return '\n'.join(lines)+'\n'
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--check",action="store_true")
@@ -328,11 +444,16 @@ def main():
     c = json.loads(CONTRACT.read_text())
     validate(c)
     page = render(c)
+    scad = ENG/"mechanical/r5d-support.scad"
+    printable = support_scad(c)
     if args.check:
+        if scad.read_text()!=printable:
+            raise ValueError("R5D support CAD drift")
         if OUTPUT.read_text()!=page:
             raise ValueError("R5D preview drift")
     else:
         OUTPUT.write_text(page)
+        scad.write_text(printable)
 
 
 if __name__ == "__main__":
