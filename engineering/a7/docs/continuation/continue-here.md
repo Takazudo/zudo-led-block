@@ -1,5 +1,9 @@
 # A7: continue here
 
+## R5D の再開点（2026-12-02）
+
+初回2台は左・右・制御各2枚、独立電源アダプタ0枚です。R5Dの[次の作業](../../../../doc/src/content/docs/project/next-actions.mdx)、[基板正本](../../electronics/r5d/)、[試作準備 #97](https://github.com/Takazudo/zudo-led-block/issues/97) を参照してください。以下は11月22日までの別版に対する記録です。
+
 ## デジタル実装の統合状態（2026-11-22 JST、PR #88）
 
 0.8 mm FR-4 のデジタル設計を PR #88 で統合しました。製造release・発注承認・物理評価ではありません。

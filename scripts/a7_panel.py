@@ -118,6 +118,8 @@ def edge_blocks(b, facts, fitted, courtyards=True):
                 side = min((('left', x), ('right', w - x), ('top', y), ('bottom', h - y)), key=lambda t: t[1])[0]
                 along = y if side in ('left', 'right') else x
                 blocks[side].append((along - c, along + c))
+    for edge, spans in facts.get('edge_keepouts', {}).items():
+        blocks[edge].extend(spans)
     return blocks
 
 
@@ -243,8 +245,12 @@ def ref_key(r):
 
 # --- native build and verification (pinned KiCad image) ----------------------------------------------------
 BUILD_PY = r'''
-import json, sys, pcbnew as p
+import json, sys, uuid, pcbnew as p
 spec = json.load(open(sys.argv[1])); out = sys.argv[2]
+def feature_id(item, name):
+    if spec.get('stable_feature_ids'):
+        key = f"zudo-led-block/{spec['board']}/panel/{name}"
+        item.SetUuidDirect(p.KIID(str(uuid.uuid5(uuid.NAMESPACE_URL, key))))
 mm = p.FromMM
 def V(x, y): return p.VECTOR2I(mm(x), mm(y))
 def rect_poly(r):
@@ -297,12 +303,12 @@ for c in copies:
     o = p.SHAPE_POLY_SET(src_outline); o.Move(V(*c['offset_mm'])); slots.BooleanSubtract(o)
 for t in spec['tabs']:
     slots.BooleanSubtract(rect_poly(t['rect_mm']))
-frame = p.PCB_SHAPE(b, p.SHAPE_T_RECTANGLE); frame.SetLayer(p.Edge_Cuts); frame.SetStart(V(0, 0)); frame.SetEnd(V(W, H)); frame.SetWidth(mm(0.05)); b.Add(frame)
+frame = p.PCB_SHAPE(b, p.SHAPE_T_RECTANGLE); frame.SetLayer(p.Edge_Cuts); frame.SetStart(V(0, 0)); frame.SetEnd(V(W, H)); frame.SetWidth(mm(0.05)); feature_id(frame, 'frame'); b.Add(frame)
 for i in range(slots.OutlineCount()):
     if slots.HoleCount(i):
         raise SystemExit('slot with a hole: a copy is not held by any tab')
     sh = p.PCB_SHAPE(b, p.SHAPE_T_POLY); sh.SetLayer(p.Edge_Cuts); sh.SetWidth(mm(0.05)); sh.SetFilled(False)
-    poly = p.SHAPE_POLY_SET(); poly.AddOutline(slots.Outline(i)); sh.SetPolyShape(poly); b.Add(sh)
+    poly = p.SHAPE_POLY_SET(); poly.AddOutline(slots.Outline(i)); sh.SetPolyShape(poly); feature_id(sh, f'opening-{i}'); b.Add(sh)
 def feature(ref, x, y, kind, d, mask=None, side=p.F_Cu):
     fp = p.FOOTPRINT(b); fp.SetReference(ref); fp.SetValue(kind)
     for f in (p.FIELD_T_REFERENCE, p.FIELD_T_VALUE): fp.GetField(f).SetVisible(False)
@@ -313,6 +319,7 @@ def feature(ref, x, y, kind, d, mask=None, side=p.F_Cu):
         pad.SetLocalSolderMaskMargin(mm((mask - d) / 2))
     else:
         pad.SetAttribute(p.PAD_ATTRIB_NPTH); pad.SetDrillSize(V(d, d)); pad.SetLayerSet(pad.UnplatedHoleMask())
+    feature_id(fp, ref); feature_id(pad, ref + '/pad')
     fp.Add(pad); b.Add(fp)
     if side == p.B_Cu: fp.Flip(fp.GetPosition(), p.FLIP_DIRECTION_TOP_BOTTOM)
     fp.SetPosition(V(x, y))

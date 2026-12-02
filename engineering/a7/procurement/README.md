@@ -1,5 +1,9 @@
 # A7 調達・組立の準備台帳
 
+初回試作2台（R5D）は左2枚・右2枚・制御2枚、独立電源基板0枚、工場実装156点です。[版指定の工場BOM・CPL](../jlc-package/review/2026-12-02/README.md)、[部品別の実装数](../jlc-package/review/2026-12-02/quantities.json)、[手配・手加工品とD3の在庫観測](leaf-power-r5.md) を使用してください。
+
+## 以前の共通リーフ・独立電源基板版
+
 このディレクトリは [#87](https://github.com/Takazudo/zudo-led-block/issues/87) の **3HP / 0.8 mm controller / 0.8 mm rigid FR-4 leaf** へ製造入力を接続する工程準備台帳です。2HPは公差・組立の成立根拠を確保できず、0.8 mmの3HPを選定しました。両面maskは必要箇所以外を開口し、内層も広いGND面を設けません。透明PET/FPCは撤回しています。発注用BOM/CPL、製造承認、見積り、在庫予約ではありません。
 
 旧1.6 mm controller / 0.6 mm leaf、`jlc-package/order/2026-11-13/`、当時の2台分の試作ルート承認は旧identityに限る履歴です。新設計の承認・製造releaseへ移し替えません。旧数量方針そのものを変更したという意味でもありません。現在の部品・PCBA受入と最終注文条件は別に照合します。板厚0.8 mmだけで実装サービス適合とは断定しません。露出銅の表面処理、局所mask/dam・via tentの製造条件も未確認項目として残します。

@@ -619,5 +619,63 @@
     "pet": "Withdrawn: the owner withdrew transparent PET/FPC on 2026-11-17 (#87); pet-fpc.md and the Q11 supplier questions are history and were never sent. Not a pending alternative.",
     "2hp": "Rejected: the evaluated 2HP arrangement was not adopted in #87 / PR #88; 3HP (14.9 mm) is the current width and the 2HP findings are pinned by CAD tests. Not a pending alternative."
   },
-  "limit": "Schema validation is not measurement authenticity, hardware approval, a release authorization or an order. No order is submitted by this command."
+  "limit": "Schema validation is not measurement authenticity, hardware approval, a release authorization or an order. No order is submitted by this command.",
+  "qualification_scope": "Historical common-leaf and separate-adapter configuration. Its identities, approvals, gates and run templates describe that configuration only.",
+  "active_prototype": {
+    "revision": "A7-3HP-R5D",
+    "boards": {
+      "left": {
+        "kicad_pcb": "e243b8079fc38c2426d037fa4210008d5dbe9d9076c5947cf0cd6b9676ed7e59",
+        "kicad_sch": "e6feadef7af04b7666769f6a9e36605403f80befbd241b43fbeba8abc15918a8"
+      },
+      "right": {
+        "kicad_pcb": "fe41ba5fe3f3c739b3a6f51a3dfc465893080ff171a938ab979ed1f9fa4068d4",
+        "kicad_sch": "4a2ff3ac0f5fbe3f3472043749d410ec66e3c64d88d1c832c133de5c8c3b4f16"
+      },
+      "controller": {
+        "kicad_pcb": "662e9bce6b798ccb75cc530d60d2ebd00c20ab06c030d94821da6bbbaed2b917",
+        "kicad_sch": "3a8cfd047b2aab9e19134df85554c77fe10f758ea5eda717f7cf001ec74827cc"
+      }
+    },
+    "board_quantities": {
+      "left": 2,
+      "right": 2,
+      "controller": 2,
+      "power_adapter": 0
+    },
+    "package_binding": {
+      "revision": "A7-3HP-R5D",
+      "package": "engineering/a7/jlc-package/review/2026-12-02",
+      "source_commit": "3e742fd08099a9c7d1d586fb803ed49c99029117",
+      "checksums_sha256": "b7d42190fa06f0c0420434dd83a4694de424d0b7e5fe98616f4c55b172ffef1f",
+      "boards": {
+        "left": {
+          "kicad_pcb": "e243b8079fc38c2426d037fa4210008d5dbe9d9076c5947cf0cd6b9676ed7e59",
+          "kicad_sch": "e6feadef7af04b7666769f6a9e36605403f80befbd241b43fbeba8abc15918a8"
+        },
+        "right": {
+          "kicad_pcb": "fe41ba5fe3f3c739b3a6f51a3dfc465893080ff171a938ab979ed1f9fa4068d4",
+          "kicad_sch": "4a2ff3ac0f5fbe3f3472043749d410ec66e3c64d88d1c832c133de5c8c3b4f16"
+        },
+        "controller": {
+          "kicad_pcb": "662e9bce6b798ccb75cc530d60d2ebd00c20ab06c030d94821da6bbbaed2b917",
+          "kicad_sch": "3a8cfd047b2aab9e19134df85554c77fe10f758ea5eda717f7cf001ec74827cc"
+        }
+      },
+      "module_quantity": 2,
+      "board_quantities": {
+        "left": 2,
+        "right": 2,
+        "controller": 2,
+        "power_adapter": 0
+      }
+    },
+    "open_gates": [
+      "owner_prototype_route",
+      "order_screen"
+    ],
+    "order_eligibility": "BLOCKED",
+    "manufacturing_release": "NOT_ESTABLISHED",
+    "physical_results": "NOT_MEASURED"
+  }
 }

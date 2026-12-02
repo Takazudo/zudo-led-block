@@ -222,3 +222,5 @@ export function createViewer({ onError }) {
   resize();
   return { load, dispose };
 }
+
+export { openLeafPower } from './leaf-power-scene.js';

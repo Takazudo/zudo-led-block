@@ -81,6 +81,14 @@ def assemble(args, root=ROOT):
 
 def verify(path, root=ROOT):
     d = root / path
+    if json.loads((d / 'identities.json').read_text()).get('revision') == 'A7-3HP-R5D':
+        sys.path.insert(0, str(ROOT / 'scripts'))
+        from r5d_package_verify import verify_files
+        try:
+            verify_files(d)
+        except (ValueError, OSError) as error:
+            return [str(error)]
+        return []
     errors = []
     sums = {line.split(maxsplit=1)[1]: line.split(maxsplit=1)[0] for line in (d / 'SHA256SUMS').read_text().splitlines()}
     for name, digest in sums.items():

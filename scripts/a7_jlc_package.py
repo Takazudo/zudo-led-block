@@ -292,7 +292,9 @@ def generate(root=ROOT, sources=None):
     blockers = named_blockers(boards, lines, pages, ledger, root)
     readiness = json.loads((root / READINESS).read_text())
     gates = {g['gate'] for g in readiness.get('gates', [])}
-    sets = package_sets(root, {b['board']: b['pcb_sha256'] for b in boards}, gates)
+    current_boards = {n: sha(root / f'engineering/a7/electronics/r5d/{n}/{n}.kicad_pcb')
+                      for n in ('left', 'right', 'controller')}
+    sets = package_sets(root, current_boards, gates)
     report = {'schema': 1, 'status': 'DRY_RUN_NOT_RELEASED', 'order_eligibility': readiness['order_eligibility'],
               'prototype_route_binding': 'HOLD: readiness gate owner_prototype_route (the recorded approval does not match the current identities)'
                                          if 'owner_prototype_route' in gates else 'MATCHES the current readiness identities',
@@ -307,11 +309,44 @@ def generate(root=ROOT, sources=None):
     checklist = order_form_checklist(report, files, sources, root)
     files['order-form-checklist.json'] = json.dumps(checklist, indent=2, ensure_ascii=False) + '\n'
     files['order-form-checklist.md'] = checklist_md(checklist)
+    cur = sets['current']
+    if cur and set(cur['boards']) == {'left', 'right', 'controller'}:
+        path = root / cur['path']
+        checks = []
+        for n in ('left', 'right', 'controller'):
+            sheet = json.loads((path / n / 'layout.json').read_text())
+            with (path / n / f'{n}-panel-CPL.csv').open() as f:
+                placements = list(csv.DictReader(f))
+            checks.append({'board': n, 'pcb_sha256': cur['boards'][n], 'layers': 4 if n == 'controller' else 2,
+                           'pcb_thickness_mm': 0.8, 'finish': 'ENIG', 'mask': 'green, openings as drawn; tented vias',
+                           'stackup': 'JLC04081H-3313' if n == 'controller' else 'two-layer rigid FR-4',
+                           'sheet_size_mm': sheet['panel_mm'], 'copies_per_sheet': 1, 'assembled_sheets': 2,
+                           'pcba': 'Standard', 'assembly_sides': sorted({r['Layer'] for r in placements}),
+                           'panel_by_jlc': False, 'panel_placements': placements,
+                           'files': [f"{cur['path']}/{n}/{n}-panel{suffix}" for suffix in ('.zip', '-BOM.csv', '-CPL.csv')]})
+        current_check = {'revision': 'A7-3HP-R5D', 'status': cur['status'], 'current_set': cur['path'],
+                         'boards': checks, 'power_adapter_quantity': 0, 'owner_decision': 'required for this identity',
+                         'outstanding': ['order UI quantity unit and bare minimum', 'stackup and mask acceptance',
+                                         'part match, inventory and rotations', 'handling/assembly of 0.8 mm panels']}
+        files['order-form-checklist.json'] = json.dumps(current_check, indent=2, ensure_ascii=False) + '\n'
+        files['order-form-checklist.md'] = ('# A7-3HP-R5D 注文画面チェック\n\n'
+                f"[数量・基板設定・ZIP・BOM・CPL・版指定承認]({Path(cur['path']).relative_to(OUT)}/README.md)\n")
+        report['legacy_board_scope'] = 'The boards, parts, panel comparison and blockers below document the previous electronics only. Use current_package and order-form-checklist.json for R5D.'
+        files['package.json'] = json.dumps(report, indent=2, ensure_ascii=False) + '\n'
     return report, files
 
 
 def frozen_drift(root, path):
     """Names of frozen identities or panel BOM/CPL files of a non-historical set that no longer match the repository."""
+    ident = json.loads((root / path / 'identities.json').read_text())
+    if ident.get('revision') == 'A7-3HP-R5D':
+        drift = []
+        for board in ('left', 'right', 'controller'):
+            for ext in ('kicad_pcb', 'kicad_sch'):
+                rel = f'engineering/a7/electronics/r5d/{board}/{board}.{ext}'
+                if sha(root / rel) != ident['boards'][board][ext]:
+                    drift.append(rel)
+        return drift
     spec = importlib.util.spec_from_file_location('a7_readiness_ids', ROOT / 'scripts/a7_readiness.py')
     readiness = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(readiness)
@@ -823,6 +858,17 @@ def load_panels(root=ROOT):
 
 
 def page(report, panels=None):
+    current = report['current_package']
+    if current and set(current['boards']) == {'left', 'right', 'controller'}:
+        url = 'https://github.com/Takazudo/zudo-led-block/tree/main/' + current['path']
+        return ('---\ntitle: "R5D 試作2台の発注前レビュー"\ndescription: "版と数量に対応する製造データと注文画面の確認条件"\nsidebar_position: 4.6\n---\n\n'
+                '左・右・制御を各2枚、独立電源基板を0枚とします。各基板は1枚取りで2シートを実装します。'
+                '3種類とも0.8 mm FR-4・ENIGです。\n\n'
+                f'[基板別の ZIP・BOM・CPL、面付け図、設定とチェックリスト]({url}/README.md)\n\n'
+                f'[製造出力の読戻し記録]({url}/readback.json)・[各部品の必要実装数]({url}/quantities.json)・'
+                f'[ハーネスと手はんだ面]({url}/harness.svg)\n\n'
+                '発注保留。オーナーによる対象版の試作承認と、注文画面での数量・部品配置・調達・加工条件の確認が必要です。'
+                '2026年11月の2セットとその承認は旧基板に属します。\n')
     panels = load_panels() if panels is None else panels
     L = ['---', '# GENERATED by scripts/a7_jlc_package.py — do not edit; run `python3 scripts/a7_jlc_package.py`',
          'title: "JLCPCB 発注パッケージ（試作用・製造リリースではない）"',

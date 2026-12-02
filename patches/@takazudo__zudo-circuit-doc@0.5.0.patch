@@ -58,3 +58,27 @@ index b3d9b9db59fb3ee9d53dad0d973c97c70a9babfa..d5c6f9c4ddc59222eadb910e6c51a2cd
 -    throw new Error(`Timed out fetching ${url}`);
 +    throw new Error(`Chrome page target was not available within ${timeoutMs} ms (last ${url}: ${last})`);
  }
+diff --git a/lib/scan/artifacts.js b/lib/scan/artifacts.js
+--- a/lib/scan/artifacts.js
++++ b/lib/scan/artifacts.js
+@@ -521,7 +521,7 @@
+     }
+     const entries = JSON.parse(target.text);
+     const componentEntries = entries.filter((entry) => entry.url.includes(GENERATED_ROUTE_PREFIX));
+-    const missing = model.records.filter((record) => !componentEntries.some((entry) => entry.url.endsWith(`/records/${record.identity.slug}`)));
++    const missing = model.records.filter((record) => !componentEntries.some((entry) => entry.url.replace(/\/$/u, "").endsWith(`/records/${record.identity.slug}`)));
+     if (missing.length > 0) {
+         fail("PUBLICATION_POLICY", `${missing.length} record(s) are not searchable`, {
+             missing: missing.map((record) => record.identity.slug).slice(0, REPORTED_LIMIT),
+diff --git a/lib/browser-smoke/checks/search.js b/lib/browser-smoke/checks/search.js
+--- a/lib/browser-smoke/checks/search.js
++++ b/lib/browser-smoke/checks/search.js
+@@ -32,7 +32,7 @@
+     const llmsFull = await readFile(join(distRoot, "llms-full.txt"), "utf8");
+     for (const representative of representatives) {
+         const searchPath = representative.path.replace(/\/$/u, "");
+-        const searchEntry = entries.find((entry) => entry.url === searchPath);
++        const searchEntry = entries.find((entry) => entry.url.replace(/\/$/u, "") === searchPath);
+         assertEqual(searchEntry !== undefined, true, `${representative.kind} route is in the built search index`);
+         if (searchEntry === undefined)
+             continue;

@@ -731,7 +731,7 @@ def outputs(report, projection):
   writer.writerow([r[k] for k in ['board','ref','manufacturer','mpn','lcsc','population','mount','quantity_per_board','board_multiplicity','quantity_per_module']]+[r['placement']['side']])
  op,pj=report['order_plan'],projection
  lib=pj['library_counts']['listing_page']
- md='# A7 調達・組立の準備台帳\n\n自動生成。**製造承認・発注用ファイルではありません。** SW1 はオーナーの方針（動けばよい・安く・JLC 在庫あり）により 2026-11-12 に PCM13SMTR（C221842）から HX MSK13C02（C5149819）へ変更しました。PCM13SMTR は現在の実装部品ではなく、その観測は履歴として残すだけです。\n\n'
+ md='# A7 調達・組立の準備台帳\n\n初回試作2台（R5D）は左2枚・右2枚・制御2枚、独立電源基板0枚、工場実装156点です。[版指定の工場BOM・CPL](../jlc-package/review/2026-12-02/README.md)、[部品別の実装数](../jlc-package/review/2026-12-02/quantities.json)、[手配・手加工品とD3の在庫観測](leaf-power-r5.md) を使用してください。\n\n## 以前の共通リーフ・独立電源基板版\n\n自動生成。**製造承認・発注用ファイルではありません。** SW1 はオーナーの方針（動けばよい・安く・JLC 在庫あり）により 2026-11-12 に PCM13SMTR（C221842）から HX MSK13C02（C5149819）へ変更しました。PCM13SMTR は現在の実装部品ではなく、その観測は履歴として残すだけです。\n\n'
  hist=', '.join(pj['history_dates'])
  md+=(f"実装する {pj['active_identities']} 型番すべてについて、{pj['observation_date']} に JLC の部品ページと部品 API を匿名で読み直しました（`{PROJECTION}`）。"
       f"部品ページ（{pj['sources']['listing_pages']['observed_between'][0]}〜{pj['sources']['listing_pages']['observed_between'][1]}）と部品 API（{pj['sources']['parts_api']['observed_between'][0]}〜{pj['sources']['parts_api']['observed_between'][1]}）は別々の読み取りで、"

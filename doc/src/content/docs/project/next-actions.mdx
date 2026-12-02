@@ -1,22 +1,28 @@
 ---
 title: "次の作業"
-description: "0.8 mm rigid FR-4設計変更の実装・検証・統合と、残る物理作業。"
+description: "A7-3HP-R5D の試作2台について、発注前の判断、初号機の実測、量産リリース条件を示します。"
 sidebar_position: 4
 ---
 
-**0.8 mm rigid FR-4のデジタル設計は [#87](https://github.com/Takazudo/zudo-led-block/issues/87) / PR [#88](https://github.com/Takazudo/zudo-led-block/pull/88) で統合しました。次に残るのは実物と owner 判断が必要な作業です。** 旧設計の注文作業をそのまま進める段階ではありません。透明PET/FPCとその供給元質問は現行候補・次作業から撤回しました。
+対象は **A7-3HP-R5D を2台**。左LED基板2枚、右LED基板2枚、制御基板2枚、独立電源アダプタ0枚です。版と発注可否は[試作チェックリスト](/docs/project/order-checklist/)の先頭、基板別の ZIP・BOM・CPL と注文設定は[注文パッケージ](/docs/project/jlc-order-package/)で確認します。
 
-1. **試作発注（PCB_ORDER）**: 現在の識別子（制御基板 `d83691d6…`、リーフ `bcf2e35d…`）のレビュー用セット `engineering/a7/jlc-package/review/2026-11-22/`（REVIEW_ONLY / NOT FOR ORDER）を準備しました。アップロードできるのは、このセットの識別に対する試作ルートを owner が承認し、[注文パッケージ](/docs/project/jlc-order-package/)の注文画面の確認を終えた後です。旧 `order/2026-11-13/` と旧承認は旧 identity 専用の履歴で、アップロードしません。
-2. 電源ケーブル自由長 55 ± 3 mm（52–58 mm）の基準を owner が改めて受け入れるまで、harness-depth の基準は未決です。
-3. 治具の段付き先端ピンは購入品の改造案です。調達と、接触・荷重の実測（criterion 5）が必要です。
-4. 実物の透過性・熱・電気動作・組立・治具接触・実機収まりは未実測です。`/CV_THRU` 開放時の容量性の拾いと、グラウンドを共有する外部源をパッチしたときの誤差は実機で確認します（#10）。
-5. CV ノイズ（cv-noise）の基準は、旧根拠の配線記述が 0.8 mm 基板で成り立たないため未決に戻しました。`electrical_review.md` を根拠にした新しい基準を owner が採否する必要があります。
-6. 製造先での露出銅の表面処理、局所 mask、PCBA 適合、最終注文条件の確認が必要です（JLC 公開ページの 2026-11-22 の確認は工場の受入ではありません）。D3 BAS70-04-7-F（C134375）は 2026-11-22 の掲載在庫が 1 で、2 台分の 2 個に足りません。代替部品への自動置換はしていません。
+## 発注前に必要
 
-[設計方針](/docs/project/a7/) · [プレビューと限界](/docs/project/a7-preview/) · [継続記録](https://github.com/Takazudo/zudo-led-block/blob/main/engineering/a7/docs/continuation/continue-here.md)
+1. チェックリストで3枚の PCB SHA-256、生成元コミット、製造出力の `SHA256SUMS` を確認します。版が一致するセットを指定して、本人が2台限りの試作を承認します。製造セットが未確定、または本人承認が未記録の間は発注保留です。
+2. 奥行き目標は30 mmです。モデルは左5Pの裸ピンで40.54 mm、IDC外装で41.44 mm、リボンを10 mm直出しすると51.46 mmです。本人が試作に使うラックと許容奥行きを選びます。基板や5P／3P方式の変更が必要なら設計・製造ファイルを再レビューします。[設計判断 #96](https://github.com/Takazudo/zudo-led-block/issues/96)
+3. JLC注文画面で左右・制御の基板層数、0.8 mm、積層、表面処理、マスク、実装面、面付け、製造枚数と実装台数を確認します。C134375（制御D3）は2個必要です。2026-12-02 のJLC掲載在庫は11,754個で、注文時に引当とロス分を確認します。秋月112986の切り分けと3本の手はんだ線は手組み工程に含めます。実装プレビューでは裏面J5の位置に工場部品が載っていないこと、D1/D2など極性部品の向きも照合します。
 
-## 別に残る物理作業
+手組みの材料、ランドへの線付け、着脱キーの向きは、[2台分の手配表](https://github.com/Takazudo/zudo-led-block/blob/main/engineering/a7/procurement/leaf-power-r5.md)、[機構図と組立手順](https://github.com/Takazudo/zudo-led-block/blob/main/engineering/a7/mechanical/leaf-power-r5.md)、[支持部品のOpenSCAD正本](https://github.com/Takazudo/zudo-led-block/blob/main/engineering/a7/mechanical/r5d-support.scad) を参照してください。
 
-透過性・熱・電気動作・組立・治具接触・実機収まりは未実測です。製造先での露出銅表面処理、局所mask、PCBA適合、最終注文条件も確認が必要です。旧 `order/2026-11-13/` と旧承認は旧identity専用です。今回の設計方針承認を、新設計の製造release・発注承認と読み替えません。
+## 初号機の実測
 
-[#8](https://github.com/Takazudo/zudo-led-block/issues/8)、[#10](https://github.com/Takazudo/zudo-led-block/issues/10)、[#13](https://github.com/Takazudo/zudo-led-block/issues/13) は個別の未完条件を維持します。A5はimmutable、A6 #7 / draft PR #14は保留。発注、supplierへの連絡、実機書込み・通電、別deployは今回実施しません。
+- 5Pは反転で±12 Vが入れ替わり、1ピッチずれで電源とGNDが接触します。通電前に左J3の1→L−→J5.3、2–4→L0→J5.2、5→L+→J5.1を実物で確認し、2本のSH4の行先も記録します。IDCの挿抜荷重、上下支持と絶縁ガイド、配線を折り返した実装奥行きは未実測です。[機構とケーブル #8](https://github.com/Takazudo/zudo-led-block/issues/8)
+- 電流、保護回路の挙動、熱、透過性、左右LED波形、CV THRUとcv-noiseを測ります。治具は接触・押付荷重の criterion 5 を測定します。旧版のケーブル自由長55 ± 3 mm（52–58 mm）は旧基準で、R5Dの測定値や受入値には転記しません。[統合評価 #10](https://github.com/Takazudo/zudo-led-block/issues/10) · [LEDタイミング #13](https://github.com/Takazudo/zudo-led-block/issues/13)
+
+## 量産リリース
+
+初号機の個体番号・部品ロット・3枚の版に、計器、条件、波形、寸法、写真と合否レビューを紐付けます。条件外の項目は再設計または再測定し、量産条件と最終製造ファイルは別途本人が承認します。
+
+### 旧版の履歴
+
+旧制御基板 `d83691d6…` と共通リーフ `bcf2e35d…` の `review/2026-11-22/`、さらに以前の `order/2026-11-13/` とその承認は旧 identity 専用の履歴です。[旧版の統合 PR #88](https://github.com/Takazudo/zudo-led-block/pull/88)

@@ -150,7 +150,7 @@ class PackageTests(unittest.TestCase):
         return root
 
     def current_boards(self):
-        return {b['board']: b['pcb_sha256'] for b in self.report['boards']}
+        return {n: J.sha(ROOT / f'engineering/a7/electronics/r5d/{n}/{n}.kicad_pcb') for n in ('left', 'right', 'controller')}
 
     def test_old_dated_set_is_historical_and_not_current(self):
         cur = self.report['current_package']
@@ -208,25 +208,24 @@ class PackageTests(unittest.TestCase):
 
     def test_current_set_is_rejected_once_its_frozen_bom_or_identities_drift(self):
         index = json.loads((ROOT / J.PACKAGE_SETS).read_text())
-        if index['current'] is None:
-            self.skipTest('no current set')
-        self.assertEqual(J.frozen_drift(ROOT, index['current']), [])
+        legacy = 'engineering/a7/jlc-package/review/2026-11-22'
+        self.assertEqual(J.frozen_drift(ROOT, legacy), [])
         spec = importlib.util.spec_from_file_location('rd', ROOT / 'scripts/a7_readiness.py')
         rd = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(rd)
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
-            shutil.copytree(ROOT / index['current'], root / index['current'])
+            shutil.copytree(ROOT / legacy, root / legacy)
             shutil.copytree(ROOT / J.PANELS, root / J.PANELS)
             for rel in rd.IDENTITY_PATHS.values():
                 (root / rel).parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(ROOT / rel, root / rel)
-            self.assertEqual(J.frozen_drift(root, index['current']), [])
+            self.assertEqual(J.frozen_drift(root, legacy), [])
             bom = root / J.PANELS / 'controller-panel_BOM_DRYRUN.csv'
             bom.write_text(bom.read_text().replace('C134375', 'C999999'))
             manifest = root / rd.IDENTITY_PATHS['assembly_manifest']
             manifest.write_text(manifest.read_text() + ' ')
-            self.assertEqual(sorted(J.frozen_drift(root, index['current'])), ['assembly_manifest', 'controller-panel_BOM_DRYRUN.csv'])
+            self.assertEqual(sorted(J.frozen_drift(root, legacy)), ['assembly_manifest', 'controller-panel_BOM_DRYRUN.csv'])
 
     def test_changed_board_is_rejected(self):
         original = J.sha
@@ -246,7 +245,12 @@ class PackageTests(unittest.TestCase):
                 self.assertTrue(J.compare_pos(k, c), bad)
 
     def test_order_form_checklist_follows_the_generated_cpl(self):
-        c = json.loads(self.files['order-form-checklist.json'])
+        current = json.loads(self.files['order-form-checklist.json'])
+        self.assertEqual(current['revision'], 'A7-3HP-R5D')
+        self.assertEqual([(b['board'], b['copies_per_sheet'], b['assembled_sheets'], len(b['panel_placements'])) for b in current['boards']],
+                         [('left', 1, 2, 10), ('right', 1, 2, 10), ('controller', 1, 2, 58)])
+        self.assertEqual(current['power_adapter_quantity'], 0)
+        c = J.order_form_checklist(self.report, self.files, json.loads((ROOT / J.SOURCES).read_text()))
         self.assertEqual(c['status'], 'CHECKLIST_NOT_AN_ORDER')
         boards = {b['board']: b for b in c['boards']}
         cpl = {r.split(',')[0]: r.split(',') for r in self.files['controller_CPL_DRYRUN.csv'].splitlines()[1:]}

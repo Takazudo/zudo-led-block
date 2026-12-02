@@ -2,10 +2,10 @@
 
 A narrow Eurorack art light that sits beside Kumiko blank panels: a clear cast-PMMA front with engraved, light-carrying letters and replaceable translucent PETG sides lit by eight individually addressable RGB LEDs. The active design is **A7**, alongside the immutable historical **Light Block A5** checkpoint and a Japanese documentation site.
 
-Documentation (Japanese): https://zudo-led-block.zudolab.dev/ — **not live yet**; production hosting is configured but disabled until activated (see [hosting](doc/src/content/docs/project/hosting.mdx)).
+The [Japanese documentation](https://zudo-led-block.zudolab.dev/) is live. Successful checks on pushes to `main` trigger the [production deployment](doc/src/content/docs/project/hosting.mdx).
 
 > [!IMPORTANT]
-> **A7 0.8 mm rigid FR-4 digital design integrated in PR #88 (3HP; transparent PET/FPC withdrawn; 2HP not adopted); not released for manufacture.** The current boards are controller `d83691d6…db2b` (0.8 mm, 4-layer JLC04081H-3313) and LED leaf `bcf2e35d…94cf9` (0.8 mm, 2-layer); the power adapter is the unchanged A5 board. The current file set is the review-only `engineering/a7/jlc-package/review/2026-11-22/` (REVIEW_ONLY / NOT FOR ORDER, named by `engineering/a7/jlc-package/package-sets.json`); `order/2026-11-13/` and its approvals belong to the old 1.6 mm / 0.6 mm boards and are not an upload choice. A prototype order still needs the owner's revision-specific route approval and the order-form checks; optical transmission and all physical qualification remain unmeasured.
+> **A7-3HP-R5D prototype candidate.** The [left, right and controller boards](engineering/a7/electronics/r5d/) each use 0.8 mm FR-4. Two modules require two of each board and zero separate power adapters. Follow the [current next actions](doc/src/content/docs/project/next-actions.mdx) for revision-specific review and order eligibility. The dated packages from November 13 and 22 describe earlier boards. Optical transmission, installed depth under load and physical qualification await first-article measurements.
 >
 > **Historical A5 is not released for manufacture.** The controller PCB is placed but **unrouted** (130 unconnected items, courtyard overlaps J3-H1 and J3-C7). Harness routing and installed fit are unresolved, and no physical electrical, optical, thermal, print or load qualification has happened. Passing CI is not an electronics or manufacturing approval.
 
@@ -13,7 +13,7 @@ Documentation (Japanese): https://zudo-led-block.zudolab.dev/ — **not live yet
 
 ## A7 assembly preview
 
-Run `pnpm dev`, then open `/docs/project/a7-preview/` (embedded) or `/a7-preview/` (standalone). For the built site: `pnpm build && pnpm --dir doc preview`. No live preview is claimed while hosting is disabled.
+Run `pnpm dev`, then open `/docs/project/a7-preview/` (embedded) or `/a7-preview/` (standalone). For the built site: `pnpm build && pnpm --dir doc preview`. The [published assembly preview](https://zudo-led-block.zudolab.dev/a7-preview/) is also available.
 
 The viewer uses the existing GLBs with camera presets, orbit/pan/zoom, presentation-only explosion, visibility and named-part inspection. Sources and licences: [preview/a7/README.md](preview/a7/README.md). The [current A7 status](doc/src/content/docs/project/a7.mdx) and [next actions](doc/src/content/docs/project/next-actions.mdx) distinguish the new redesign, historical digital results and remaining physical work.
 
@@ -24,7 +24,7 @@ The viewer uses the existing GLBs with camera presets, orbit/pan/zoom, presentat
 | `engineering/a5/` | **Immutable** byte-for-byte import of the A5 checkpoint (786 files): native KiCad 10 projects, firmware + pinned STM32CubeG0 SDK and licenses, CadQuery generators, STEP/STL/3MF, front artwork, procurement ledger and evidence, historical verification records. Start with `engineering/a5/README_JA.md`, `continue-here.md`, `REPRODUCE.md`. |
 | `provenance/` | Seed manifest (size + SHA-256 per file), original-archive recovery receipt, handoff evidence, and the five deliberately omitted paths ([provenance/README.md](provenance/README.md)). |
 | `scripts/` | New tooling outside the checkpoint: seed verifier, A5 record checks, deterministic site-data generator, public-asset selection, browser checks, Cloudflare output check. |
-| `doc/` | Documentation site (zudo-circuit-doc 0.3.0 on zudo-doc 9.1.3 / ZFB 5.2.2), Japanese-first. `doc/cloudflare.config.ts` + `doc/wrangler.config.ts` describe the (disabled) Workers Static Assets deployment. |
+| `doc/` | Documentation site (zudo-circuit-doc 0.5.0 on zudo-doc 15.0.2 / ZFB 8.1.3), Japanese-first. `doc/cloudflare.config.ts` + `doc/wrangler.config.ts` configure the live Workers Static Assets deployment. |
 | `circuit/`, `circuit.config.ts`, `.claude/skills/` | zudo-circuit-doc project files; `circuit/WORKFLOW.md` is the canonical framework workflow. |
 | `.github/workflows/` | Credential-free CI and the default-off production deploy gate. |
 

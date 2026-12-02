@@ -2,8 +2,7 @@ import importlib.util
 import unittest
 from pathlib import Path
 
-spec = importlib.util.spec_from_file_location('a7_preview', Path(__file__).parents[1] / 'a7_preview.py')
-p = importlib.util.module_from_spec(spec); spec.loader.exec_module(p)
+from scripts import a7_preview as p
 
 class PreviewIdentity(unittest.TestCase):
     def test_manifest_binds_every_real_node_and_dimensions(self):
@@ -62,7 +61,7 @@ class PreviewIdentity(unittest.TestCase):
             public = root / 'public'
             source = root / 'preview/a7'
             public.mkdir(); source.mkdir(parents=True)
-            for name in ['manifest.json', 'index.html', 'viewer.css', 'boot.js']:
+            for name in ['manifest.json', 'index.html', 'leaf-power.html', 'r5d-boards.svg', 'viewer.css', 'boot.js']:
                 (source / name).write_text('{}')
             old = b'known generated model'
             manifest = {'variants': [{'target': '2hp.glb', 'sha256': hashlib.sha256(old).hexdigest()}]}
@@ -80,5 +79,5 @@ class PreviewIdentity(unittest.TestCase):
     def test_publication_is_bounded(self):
         paths=[x['path'] for x in p.publication_assets()]
         self.assertEqual(len(paths),len(set(paths)))
-        self.assertEqual(len(paths),8)
+        self.assertEqual(len(paths),10)
         self.assertTrue(all(x.startswith('a7-preview/') and '..' not in x and 'vendor' not in x for x in paths))

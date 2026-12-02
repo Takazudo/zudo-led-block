@@ -78,6 +78,119 @@ def identities(root):
             for key, path in IDENTITY_PATHS.items()}
 
 
+R5D = 'A7-3HP-R5D'
+R5D_BOARDS = ('left', 'right', 'controller')
+R5D_QUANTITY = {'left': 2, 'right': 2, 'controller': 2, 'power_adapter': 0}
+PACKAGE_INDEX = Path('engineering/a7/jlc-package/package-sets.json')
+
+
+R5D_DECISIONS = {'owner_prototype_route': 'APPROVE_TWO_UNIT_PROTOTYPE',
+                 'order_screen': 'CONFIRM_TWO_UNIT_ORDER_SCREEN'}
+
+
+def r5d_decision_ok(root, key, decision, binding):
+    # Wrapping a receipt from a prior revision with new metadata must never
+    # change what the retained decision itself authorized.
+    if not binding or not isinstance(decision, dict) or decision.get('binding') != binding:
+        return False
+    receipt = decision.get('receipt')
+    if not raw_ok(receipt, root):
+        return False
+    try:
+        record = json.loads((root / receipt['path']).read_text())
+        if not isinstance(record, dict) or not text_fields(record, ['recorded_by', 'recorded_on', 'statement']):
+            return False
+        day = dt.date.fromisoformat(record['recorded_on'])
+    except (UnicodeError, ValueError):
+        return False
+    issued = dt.date.fromisoformat(Path(binding['package']).name)
+    return (issued <= day <= dt.datetime.now(dt.timezone.utc).date()
+            and record['recorded_on'] == day.isoformat()
+            and record.get('binding') == binding and record.get('decision') == R5D_DECISIONS[key])
+
+
+def r5d_prototype(root, records):
+    """Bind the prototype order decision independently of the earlier board qualification."""
+    cad = root / 'engineering/a7/electronics/r5d'
+    boards = {name: {ext: digest(cad / name / f'{name}.{ext}') for ext in ('kicad_pcb', 'kicad_sch')}
+              for name in R5D_BOARDS}
+    board_hashes = {name: identity['kicad_pcb'] for name, identity in boards.items()}
+    index = json.loads((root / PACKAGE_INDEX).read_text())
+    entries = [entry for entry in index['sets'] if entry['path'] == index['current']]
+    if len(entries) != 1:
+        raise ValueError('package index must identify exactly one current set')
+    entry = entries[0]
+    binding = None
+    gates = []
+    decisions = records.get('r5d_prototype', {})
+    if not isinstance(decisions, dict):
+        raise ValueError('R5D decisions must be a keyed record')
+    if entry['status'] not in ('REVIEW_ONLY_NOT_FOR_ORDER', 'PROTOTYPE_UPLOAD_APPROVED'):
+        raise ValueError('invalid status for current review set')
+    if entry['boards'] != board_hashes:
+        gates.append('current_r5d_package')
+    else:
+        directory = Path(entry['path'])
+        date = dt.date.fromisoformat(directory.name)
+        if (directory.parent != PACKAGE_INDEX.parent / 'review' or date.isoformat() != directory.name
+                or date > dt.datetime.now(dt.timezone.utc).date()):
+            raise ValueError('R5D review set needs a dated review/YYYY-MM-DD path')
+        folder = root / directory
+        if folder.resolve() != folder:
+            raise ValueError('R5D review set must use its canonical source path')
+        # Use the fabrication verifier's complete membership and per-file digest rules.
+        from r5d_package_verify import verify_files
+        verify_files(folder)
+        frozen = json.loads((folder / 'identities.json').read_text())
+        if (entry.get('revision') != R5D or frozen['revision'] != R5D or frozen['boards'] != boards
+                or not re.fullmatch('[0-9a-f]{40}', frozen['source_commit'])
+                or entry.get('exported_from') != frozen['source_commit']
+                or json.loads((folder / 'quantities.json').read_text())['boards'] != R5D_QUANTITY):
+            raise ValueError('R5D review set differs from the indexed source commit, CAD, revision or quantity')
+        # The package generator checks every manufacturing output. Bind approval to
+        # the entire reviewed file list as well as the independent PCB/schematic IDs.
+        binding = {'revision': R5D, 'package': entry['path'], 'source_commit': frozen['source_commit'],
+                   'checksums_sha256': digest(folder / 'SHA256SUMS'), 'boards': boards,
+                   'module_quantity': 2, 'board_quantities': R5D_QUANTITY}
+    for key in R5D_DECISIONS:
+        if not r5d_decision_ok(root, key, decisions.get(key), binding):
+            gates.append(key)
+    if (not gates and (entry['status'] != 'PROTOTYPE_UPLOAD_APPROVED'
+                       or decisions['order_screen']['receipt']['sha256'] == decisions['owner_prototype_route']['receipt']['sha256'])):
+        gates.append('prototype_receipts')
+    return {'revision': R5D, 'boards': boards, 'board_quantities': R5D_QUANTITY,
+            'package_binding': binding, 'open_gates': gates,
+            'order_eligibility': 'BLOCKED' if gates else 'RECORDED_SCOPE_REQUIRES_HUMAN_VERIFICATION',
+            'manufacturing_release': 'NOT_ESTABLISHED', 'physical_results': 'NOT_MEASURED'}
+
+
+def prototype_page_lines(prototype):
+    binding = prototype['package_binding']
+    gates = prototype['open_gates']
+    lines = ['## A7-3HP-R5D 初回2台', '',
+             '発注判定は **'+prototype['order_eligibility']+'** です。対象は左2枚、右2枚、制御2枚、独立電源アダプタ0枚です。', '',
+             '| 基板 | PCB SHA-256 |', '|---|---|']
+    lines += ['| '+name+' | `'+prototype['boards'][name]['kicad_pcb']+'` |' for name in R5D_BOARDS]
+    if binding:
+        lines += ['', '対象セット [`'+binding['package']+'`](https://github.com/Takazudo/zudo-led-block/tree/main/'+binding['package']+')',
+                  '', '生成元 `'+binding['source_commit']+'`、`SHA256SUMS` の SHA-256 は `'+binding['checksums_sha256']+'` です。']
+    else:
+        lines += ['', 'この3枚と一致する製造セットが現行の索引にありません。発注に使えるファイルは未確定です。']
+    names = {'current_r5d_package': '3枚の基板版と一致する製造セットと読戻し結果',
+             'owner_prototype_route': 'このセットと数量に対する本人の試作承認',
+             'prototype_receipts': '本人承認・注文画面の別々の記録と製造セットの承認状態の照合',
+             'order_screen': 'JLC注文画面での実装数・基板条件・部品供給・配置と最終見積の照合記録'}
+    lines += ['', '発注前に必要な記録', ''] + ['- '+names[gate] for gate in gates]
+    lines += ['', '本人承認と注文画面の確認は別の証跡として記録します。それぞれの記録本文に '
+              'readiness.json の `active_prototype.package_binding`、記録者・日付と回答を残します。', '',
+              '[基板別のファイル・注文条件](/docs/project/jlc-order-package/) · [初号機の実測・量産リリース](/docs/project/next-actions/)',
+              '', '## 旧0.8 mm共通リーフ版の評価記録', '',
+              '以下の手順・数値・判断・ゲート数は旧 `led_leaf`、旧制御基板、独立電源アダプタの構成に属します。'
+              'R5D への適用には基板・部品・支持と試験条件の再照合が必要です。', '',
+              '<details>', '<summary>旧版の評価計画と未完項目を表示</summary>', '']
+    return lines
+
+
 def raw_ok(item, root):
     if not isinstance(item, dict) or set(item) != {'path', 'sha256'}:
         return False
@@ -1048,6 +1161,7 @@ def derivation_lines(a):
 def markdown(plan, report):
     lines = ['# A7 物理評価の準備と readiness', '', '**未実施・製造リリースなし。** この文書は `scripts/a7_readiness.py` の生成物です。', '',
              'レポート検証: '+report['report_validation']+'。発注適格性: **'+report['order_eligibility']+'**。', '',
+             '旧共通リーフ・独立電源アダプタ版の計画と雛形です。R5D の試作判定は readiness.json の active_prototype を参照してください。', '',
              '## 共通記録 (Workflow F)', '',
              '各実施は `run-templates/<手順ID>.json` をコピーし、unit、計器、条件、raw証跡（ファイルとSHA-256）、結果、次の行動を埋めて `records.json` の runs に追加します。'
              '雛形の identities と plan_sha256 は生成時点の値です。実施前に `python3 scripts/a7_readiness.py --check` が通ることを確認し、変わっていれば雛形を取り直します。'
@@ -1192,6 +1306,9 @@ def checklist(plan, report, root=ROOT):
              ':::', '',
              'readiness（`engineering/a7/qualification/readiness.json`）は不足を '+str(len(report['gates']))+' 個のゲートに分け、何で解除できるかで分類しています。',
              'ゲート名は readiness のものと同じです。', '', '| 区分 | ゲート数 |', '|---|---:|']
+    if 'active_prototype' in report:
+        first = lines.index(':::danger[発注・製造リリースではありません]')
+        lines[first:first] = prototype_page_lines(report['active_prototype'])
     lines += ['| '+CLASS_JA[c]+' | '+str(report['gate_counts'][c])+' |' for c in CLASSES]
     lines += ['', '## 残っているオーナーの作業（この順に）', '',
               '上から順に進めると、後の作業の前提がそろいます。各作業の内容と、解除するゲートの状態は下の表にあります。', '']
@@ -1232,25 +1349,32 @@ def checklist(plan, report, root=ROOT):
     unowned = [g['gate'] for g in report['gates'] if g['class'] in ('OWNER_DECISION',) and g['gate'] not in owned]
     if unowned:
         raise ValueError('owner-decision gates without an owner action: ' + ', '.join(unowned))
+    if 'active_prototype' in report:
+        lines += ['', '</details>', '']
     return '\n'.join(lines)
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--check', action='store_true')
-    ap.add_argument('--gate', action='store_true', help='fail while order/release evidence is blocked')
+    ap.add_argument('--gate', action='store_true', help='fail while Workflow F order/release evidence is blocked')
+    ap.add_argument('--prototype-gate', action='store_true', help='check the R5D two-unit prototype only')
     args = ap.parse_args()
     try:
         plan = json.loads((ROOT / QUAL / 'plan.json').read_text())
         records = json.loads((ROOT / QUAL / 'records.json').read_text())
         report = evaluate(ROOT, plan, records)
+        report['qualification_scope'] = 'Historical common-leaf and separate-adapter configuration. Its identities, approvals, gates and run templates describe that configuration only.'
+        report['active_prototype'] = r5d_prototype(ROOT, records)
         outputs = {QUAL/'readiness.json': json.dumps(report, indent=2, ensure_ascii=False)+'\n',
                    QUAL/'procedures.md': markdown(plan, report), CHECKLIST: checklist(plan, report)}
         for procedure in plan['procedures']:
             outputs[RUN_TEMPLATES/(procedure['id']+'.json')] = run_template(plan, report, procedure)
-        if args.gate:
-            print(report['order_eligibility'])
-            return 1 if report['blockers'] else 0
+        if args.gate or args.prototype_gate:
+            print('R5D prototype: '+report['active_prototype']['order_eligibility'])
+            if args.gate:
+                print('Legacy Workflow F: '+report['order_eligibility'])
+            return 1 if report['active_prototype']['open_gates'] or (args.gate and report['blockers']) else 0
         expected = {ROOT / name for name in outputs}
         extra = sorted(str(f) for f in (ROOT / RUN_TEMPLATES).glob('*') if f not in expected) if (ROOT / RUN_TEMPLATES).is_dir() else []
         for name, content in outputs.items():
@@ -1263,7 +1387,7 @@ def main():
                 path.write_text(content)
         if args.check and extra:
             raise ValueError('unexpected run templates: '+', '.join(extra))
-        print('VALID report; order eligibility: '+report['order_eligibility'])
+        print('VALID report; '+R5D+' prototype order eligibility: '+report['active_prototype']['order_eligibility'])
         return 0
     except (ValueError, KeyError, TypeError, OSError) as e:
         print('INVALID readiness: '+str(e))
