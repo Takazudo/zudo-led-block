@@ -39,19 +39,15 @@ const site = zudoDoc({
   assetViewer: true,
   strictContentBridge: true,
   // ADR-016: ingest this project's `.claude/` tree (one level up from this
-  // zfb project) so `/docs/claude/` and `/docs/claude-skills/<owner>/`
+  // zfb project) so `/docs/claude/` and `/docs/claude/skills/<owner>/`
   // render the raw agent resources the generated pages link back to.
-  claudeResources: { claudeDir: "../.claude", scanRoot: ".." },
+  docSources: [{ id: "claude", preset: "claude-code", root: "../.claude", scanRoot: ".." }],
   // These routes exist only for the default docsDir and never inside an
   // archived version directory; this project has no `versions` config, but
   // the prefixes stay explicit so a later version addition does not 404 them.
   defaultLocaleOnlyPrefixes: [
     "/docs/components/",
     "/docs/claude/",
-    "/docs/claude-md/",
-    "/docs/claude-skills/",
-    "/docs/claude-agents/",
-    "/docs/claude-commands/",
   ],
   chromeBindingsModule: "./src/chrome-bindings.tsx",
   headerNav: [

@@ -14,11 +14,11 @@ Updated by `/dev-bump-zudo-deps` on every sync — keep `pinned:` accurate.
   `doc/src/styles/global.css` (the Wind CSS import chain; the `:root` override slot is empty
   by design), `doc/scripts/check-links.js`
 - source: `packages/create-zudo-doc/templates/base/{pages/docs/[[...slug]].tsx,pages/index.tsx,tsconfig.json,src/styles/global.css,scripts/check-links.js}`
-  (the pinned `create-zudo-doc@9.1.3` output, generated from published bytes and re-derived by the zudo-circuit-doc monorepo's upstream-scaffold parity check)
+  (generated from the published CLI with `--yes --lang ja --doc-history --no-install`)
 - track: releases
-- pinned: dee47852d9c12500b2dacf7a4d2a1d6bb0a8ecf5 (create-zudo-doc@9.1.3 npm gitHead)
-- updated: 2026-11-06
-- sync: run `create-zudo-doc@9.1.3` into a scratch dir and diff its project output against the
+- pinned: 9177d6322bc32d17d0084b2e09bd60d2643245e3 (create-zudo-doc@15.0.2 npm gitHead)
+- updated: 2026-12-02
+- sync: run `create-zudo-doc@15.0.2` into a scratch dir and diff its project output against the
   files listed above; `/dev-bump-zudo-deps` performs the upstream-scaffold parity check (#24) the
   same way
 - notes: `doc/scripts/check-links.js` is byte-identical to upstream — it resolves paths from
@@ -40,24 +40,25 @@ Updated by `/dev-bump-zudo-deps` on every sync — keep `pinned:` accurate.
 - files: `doc/package.json`
 - source: n/a (registry release, not a vendored file copy)
 - track: releases
-- pinned: 5.2.2
-- updated: 2026-11-06
+- pinned: 8.1.3
+- updated: 2026-12-02
 - sync: bump `doc/package.json` (registry dep edit), not a file sync
 - notes: keep the three engine packages aligned. zudo-doc/history-server/create-zudo-doc are
-  each published at 9.1.3. The prepared circuit runtime 0.3.0 / initializer 0.2.0 are not
-  published. Runtime peers are ^9.1.3 / ^5.2.2; integration requires strict packed-consumer
-  registration, unchanged LED publication scans and browser checks. Node 24 LTS
-  (>=24 <25) is required by zudo-doc 7; keep pnpm 11.5.2 and TypeScript 5.9.
+  each published at 15.0.2. Circuit runtime 0.5.0 requires zudo-doc ^15.0.1 and ZFB ^8.1.2.
+  The history server requires Node >=24. The project uses Node 24 LTS and pnpm 11.5.2.
 
 ## zudo-circuit-doc local patch
 
 - repo: Takazudo/zudo-circuit-doc
-- what: pnpm patch `patches/@takazudo__zudo-circuit-doc@0.3.0.patch` (registered in
+- what: pnpm patch `patches/@takazudo__zudo-circuit-doc@0.5.0.patch` (registered in
   `pnpm-workspace.yaml` `patchedDependencies`): `lib/browser-smoke/chrome.js` polls `/json/list`
   until Chrome lists its page target (10 s bound) instead of reading it once, which raced on CI
   with "Chrome page target was not available"
-- pinned: 0.3.0
-- updated: 2026-11-12
-- sync: the patch is keyed to 0.3.0, so pnpm fails the install after a version bump until the
-  entry is removed or re-keyed; drop it once an upstream release carries the fix (PR #67 has the
-  ready-to-apply diff)
+- pinned: 0.5.0
+- updated: 2026-12-02
+- sync: compare the new published `lib/browser-smoke/chrome.js` before carrying the patch.
+  The unpatched 0.5.0 file matches the unpatched 0.3.0 bytes and still reads the target
+  list once. The unchanged patch applies to 0.5.0.
+  zudo-doc 15 also emits canonical search URLs with a final slash when the host enables
+  `trailingSlash`. The 0.5.0 scan and browser search assertions expect slashless paths;
+  the patch compares the same record path after stripping one optional final slash.
