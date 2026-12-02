@@ -152,7 +152,7 @@ def update_optical_mask(source):
             r = xy_nm(via,"size")[0]//2 + nm(settings["via_margin_mm"])
             protected.append((u-r,v-r,u+r,v+r))
         if side == "F":
-            protected.append(tuple(map(nm,(8.0,39,8.9,45))))  # R5D side mark
+            protected.append(tuple(map(nm,(7.68,39,9,45))))  # R5D side mark
         # The new power tab has solder mask across its rear region, with
         # ordinary footprint apertures on header pins and bare solder lands.
         for a,b,c,d in complement_rectangles((0,0,nm(9),nm(82.5)),protected):
@@ -185,7 +185,7 @@ def build():
     outputs = {library/(name+".kicad_mod"): footprint(name)+"\n"
                for name in ("PH_1x05_RA","SolderLand")}
     source = reposition_base(source)
-    outputs[DEST/"right/right.kicad_pcb"] = update_optical_mask(append(source,[text("R5D-R",(8.45,42),.55,90)]))
+    outputs[DEST/"right/right.kicad_pcb"] = update_optical_mask(append(source,[text("R5D-R",(8.35,42),.8,90)]))
     board = source
     rear_edge = r'\t\(gr_line\n\t\t\(start 0 0\)\n\t\t\(end 0 82.5\).*?\n\t\)'
     board,count = re.subn(rear_edge,"",board,flags=re.S)
@@ -200,9 +200,9 @@ def build():
     nodes.append(footprint("PH_1x05_RA","J3",(-2.1,37.42),INPUT_NETS))
     for i, (y,net) in enumerate([(52.15,POSITIVE),(54.45,GROUND),(56.75,NEGATIVE)],1):
         nodes.append(footprint("SolderLand",f"TP{i}",(-3.4,y),[net]))
-    nodes.extend([text("R5D-L",(8.45,42),.55,90),
-                  text("RED STRIPE −12V",(-.65,40.15),.65,90),
-                  geometry_line("gr_line","F.SilkS",(-1.0,35.3),(-5.5,35.3),.24)])
+    nodes.extend([text("R5D-L",(8.35,42),.8,90),
+                  text("RED STRIPE −12V",(-.55,40.15),.8,90),
+                  geometry_line("gr_line","F.SilkS",(-1.4,35.3),(-5.5,35.3),.24)])
     nodes.extend(tracks(POSITIVE,"F.Cu",[(-2.1,47.58),(-3.4,48.88),(-3.4,52.15)]))
     nodes.extend(tracks(GROUND,"F.Cu",[(-2.1,39.96),(-2.1,42.5),(-2.1,45.04)]))
     nodes.extend(tracks(GROUND,"B.Cu",[(-2.1,39.96),(1.4,39.96)]))
@@ -215,6 +215,28 @@ def build():
     nodes.append(via(NEGATIVE,(-4.95,56.75)))
     nodes.extend(tracks(NEGATIVE,"F.Cu",[(-4.95,56.75),(-3.4,56.75)]))
     outputs[DEST/"left/left.kicad_pcb"] = update_optical_mask(append(board,nodes))
+    for side in ("left", "right"):
+        # KiCad schematic parity requires an explicit MPN field, including
+        # the deliberately empty values on the three hand-solder lands.
+        schematic = parse_sexp((DEST/side/(side+".kicad_sch")).read_text())
+        fields = [{p[1]: p[2] for p in kids(symbol, "property")}
+                  for symbol in kids(schematic, "symbol")]
+        path = DEST/side/(side+".kicad_pcb")
+        board = outputs[path]
+        for field in fields:
+            ref = field["Reference"]
+            if ref.startswith("#"):
+                continue
+            anchor = f'(property "Reference" "{ref}"'
+            if board.count(anchor) != 1:
+                raise ValueError(f"Unknown footprint for {side} {ref}")
+            for key in ("MPN", "LCSC"):
+                if key in field:
+                    value = json.dumps(field[key], ensure_ascii=False)
+                    prop = (f'(property "{key}" {value} (at 0 0) (layer "F.Fab") (hide yes) '
+                            f'(uuid "{uid(side+ref+"/"+key)}") (effects (font (size 1 1))))')
+                    board = board.replace(anchor, prop+"\n\t\t"+anchor)
+        outputs[path] = board
     return outputs
 
 

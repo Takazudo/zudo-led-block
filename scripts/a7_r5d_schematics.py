@@ -113,6 +113,13 @@ def files():
                 if text.count('"' + old + '"') != 1:
                     raise ValueError(f"Unexpected J5 identity: {old}")
                 text = text.replace('"' + old + '"', '"' + new + '"')
+            # Retain the exact vendor drawing on both sides of the J5 schematic/PCB link.
+            field = re.search(r'\(property "MPN" "PH-1X10RG\(2\)"[^\n]+', text)
+            drawing = "https://akizukidenshi.com/goodsaffix/PH-1X__RG(2)_2021.pdf"
+            if not field:
+                raise ValueError("Missing J5 MPN")
+            text = text[:field.end()] + "\n" + field[0].replace(
+                '"MPN" "PH-1X10RG(2)"', f'"Datasheet" "{drawing}"') + text[field.end():]
             out[f"{board}/controller.kicad_dru"] = (source / "controller.kicad_dru").read_text()
         else:
             text = leaf_schematic(text, board)
