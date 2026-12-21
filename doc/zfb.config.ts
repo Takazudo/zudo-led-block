@@ -19,6 +19,23 @@ const site = zudoDoc({
   // Cloudflare's htmlHandling "auto-trailing-slash" without a redirect hop.
   trailingSlash: true,
   githubUrl: "https://github.com/Takazudo/zudo-led-block",
+  // Default four-file convention; listed explicitly to match the committed
+  // public favicons (adaptive SVG plus white-backed 16/32 rasters and ICO).
+  favicon: {
+    svg: "/favicon.svg",
+    ico: "/favicon.ico",
+    png32: "/favicon-32x32.png",
+    png16: "/favicon-16x16.png",
+  },
+  // zudoDoc() replaces nested objects wholesale, so every metaTags key is
+  // set. og:site_name stays on (package default); OGP uses the committed card.
+  metaTags: {
+    description: true,
+    keywords: false,
+    ogImage: "/img/social-card.png",
+    ogSiteName: true,
+    twitterCard: "summary_large_image",
+  },
   // Required by the v1 asset URLs (FOOTPRINT_ASSET_BASE / MODEL_ASSET_BASE
   // in the package are root-absolute) — this already is the default, kept
   // explicit so it is never accidentally changed.
