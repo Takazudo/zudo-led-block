@@ -1,14 +1,53 @@
 ---
 title: "A7 の現状"
-description: "0.8 mm rigid FR-4への光学設計変更と、デジタル検証・物理評価の境界。"
-sidebar_position: 3
+description: "現行設計 A7-3HP-R5D の版・検証範囲・未完了の作業と、R5D より前の版の履歴。"
+sidebar_position: 1.2
 ---
 
-**A7は0.8 mm rigid FR-4のデジタル設計を統合しました（3HP 14.9 mm、親 [#15](https://github.com/Takazudo/zudo-led-block/issues/15) / 子 [#87](https://github.com/Takazudo/zudo-led-block/issues/87)、PR [#88](https://github.com/Takazudo/zudo-led-block/pull/88)）。** デジタル設計の完了は、実機評価・製造release・発注承認ではありません。旧設計（1.6 mm controller）のデジタル完了・注文承認は新設計へ引き継ぎません。
+**現在の設計は A7-3HP-R5D です。** 左 LED・右 LED・制御の 3 枚で構成し、独立した電源変換基板はありません。デジタル設計は `main` に統合済みです。実機評価は未実施で、デジタル設計の完了は製造release・発注承認ではありません。
 
-[組立プレビュー](/docs/project/a7-preview/) · [次の作業](/docs/project/next-actions/)
+[現行設計の説明](/docs/architecture/a7-r5d/) · [次の作業](/docs/project/next-actions/) · [試作チェックリスト](/docs/project/order-checklist/) · [注文前レビュー](/docs/project/jlc-order-package/)
 
-## デジタル設計の状態（0.8 mm FR-4）
+## 現在の版
+
+対象は最初の試作 2 台です。1 台に 3 枚を各 1 枚使います。
+
+| 基板 | 構成 | PCB SHA-256 |
+| --- | --- | --- |
+| 左 LED `R5D-L` | 0.8 mm・2 層。5P 電源入力と制御基板への電源ランド | `e243b807…ed7e59` |
+| 右 LED `R5D-R` | 0.8 mm・2 層。外部電源の端子なし | `fe41ba5f…4068d4` |
+| 制御 | 0.8 mm・4 層 (JLC04081H-3313 を注文条件に指定) | `662e9bce…d2b917` |
+
+完全なハッシュは [試作チェックリスト](/docs/project/order-checklist/) と [KiCad の検証記録](https://github.com/Takazudo/zudo-led-block/blob/main/engineering/a7/electronics/r5d/connectivity.json) にあります。
+
+## 検証の範囲
+
+| 項目 | 状態 |
+| --- | --- |
+| 回路図と基板 | KiCad 10.0.8 で 3 枚とも ERC・DRC・未接続・回路図との差が 0 (2026-12-02 の記録)。CI でも照合する |
+| 製造データ | 2 台分の注文前レビュー用セットを作成し、読戻しで照合済み。発注保留 |
+| 奥行き | 30 mm の目標に対し、モデルは裸ピンで 40.54 mm、IDC 外装で 41.44 mm。許容できるかはオーナーが判断する |
+| 試作承認・注文画面の確認 | 未記録。旧版の承認は引き継がない |
+| 嵌合・支持・配線の実測 | 未実施 ([#8](https://github.com/Takazudo/zudo-led-block/issues/8)) |
+| 電気・熱・光学・CV の実測 | 未実施 ([#10](https://github.com/Takazudo/zudo-led-block/issues/10)) |
+| LED のタイミング | 未解決 ([#13](https://github.com/Takazudo/zudo-led-block/issues/13)) |
+
+R5D のファームウェアの出典は A5 のソースです。R5D の基板への書込みはしていません。
+
+## R5D で変わった点
+
+| 項目 | R5D より前の A7 | A7-3HP-R5D |
+| --- | --- | --- |
+| 外部電源の入口 | 独立した電源変換基板 | 左 LED 基板の 5P ヘッダー J3 |
+| 制御基板への電源 | 両端コネクタの電源ケーブル | 左基板のランドに手はんだした 3 本の線から J5 へ |
+| LED 基板 | 同じ設計を 2 枚 | 左右で別の設計 |
+| 支持 | 中央スパイン | 上下のキャップと着脱式の絶縁キー |
+
+3HP の幅、0.8 mm の硬質 FR-4、左右独立の LED 4 個ずつ、CV の受動 THRU は同じです。[機構と電源の差分](https://github.com/Takazudo/zudo-led-block/blob/main/engineering/a7/procurement/leaf-power-r5.md)
+
+## 履歴: R5D より前の 0.8 mm 版（2026-11-22）
+
+以下は制御基板 `d83691d6…`、左右共通の LED リーフ `bcf2e35d…`、独立した電源変換基板で構成した旧版の記録です。親 [#15](https://github.com/Takazudo/zudo-led-block/issues/15)、子 [#87](https://github.com/Takazudo/zudo-led-block/issues/87)、PR [#88](https://github.com/Takazudo/zudo-led-block/pull/88) で統合しました。**この表の計算値・検証結果・ハッシュ・ケーブル長は R5D に適用しません。**
 
 | 対象 | 状態 | 根拠 |
 | --- | --- | --- |
@@ -19,24 +58,16 @@ sidebar_position: 3
 | 幅 | 3HP を採用。2HP は最悪角がマイナスで成立根拠なし（不採用、記録は保持） | 機構 CAD と公差の有限評価 |
 | 端の LED のキャップ | A5 と同じ上下のエンドキャップを維持（owner 判断 2026-11-22）。端の LED の光線の約 20–25 % を遮る推定で、CAD テストで位置・大きさ・遮光率を固定 | `engineering/a7/mechanical/README.md`。見え方は実機で確認（#10） |
 | 治具 | 0.7–0.9 mm で計算上の候補あり（EXPERIMENTAL_CALCULATED_NOT_VALIDATED）。段付き先端ピンは購入品の改造案で未調達 | `engineering/a7/fixture/condition-matrix.json` |
-| ハーネス奥行き基準 | 電源ケーブル自由長 55 ± 3 mm。旧 57 ± 3 mm の owner 受入は旧設計の履歴で、新しい値は未受入 | `qualification/plan.json` |
+| ハーネス奥行き基準 | 旧版の電源ケーブル自由長 55 ± 3 mm。owner の受入はなく、R5D の値でもありません。さらに前の 57 ± 3 mm の受入も履歴です | `qualification/plan.json` |
 
-## 採用した設計方針
+旧版のレビュー用セットは `engineering/a7/jlc-package/review/2026-11-22/` です。
 
-透明PCBはrigid基板の代替と考えていましたが、実際には薄いflex PCBだったため、透明PET/FPC案を撤回しました。普通のFR-4基材のくすんだ半透明性を試します。透過率や拡散、実物の見え方は未測定です。
+### 0.8 mm FR-4 を選んだ経緯
 
-- LED leafとcontrollerを公称0.8 mmにします。板厚公差は±0.1 mmを評価に使い、実stackupと製造条件を照合します。
-- 両面のソルダーレジストは必要箇所以外を開口します。配線・pad・via・必要な局所銅は残し、全層の広いGND面を撤去します。残すmaskと銅の位置・理由をGerberと照合します。
-- 2HP（前面9.8 mm）を優先して評価しましたが、公差込みの最悪角がマイナスのため3HP（14.9 mm）を採用しました。3HPでも0.8 mmとmask/copper方針は変わりません。
-- 8個のRGB LED、左右各4個の独立2stream、共通の電流制限付きVLED、passive CV IN→THRU、MCU pin・CV伝達関数・modeを維持します。
-- 前面高さ128.5 mm、cast PMMA 2 mm、奥行30 mm目標、工場実装と完成ケーブルを用いる組立方針を維持します。
+透明PCBをrigid基板の代替と考えていましたが、実際には薄いflex PCBだったため、透明PET/FPC案を撤回しました。普通のFR-4基材のくすんだ半透明性を試します。透過率や拡散、実物の見え方は未測定です。2HP（前面9.8 mm）は公差込みの最悪角がマイナスのため採用せず、3HP（14.9 mm）にしました。
 
-## 検証と履歴の区別
+### さらに前の版
 
-旧0.6 mm leafはA5の不変資料です。新leafの正本をA5外に設け、controllerとともにnative検証・製造入力へ接続します。leaf積層は0.8×2＋bond 0.1＝1.70 mm nominalとなり、公差、支持、治具、光路、ハーネスとCADを再評価します。
+制御基板 1.6 mm 版の検証結果、[PR #82](https://github.com/Takazudo/zudo-led-block/pull/82) の承認、`order/2026-11-13/` の注文ファイルは、その版だけの履歴です。現在の設計へ流用しません。
 
-旧controller 1.6 mmのnative/fixture PASS、[PR #82](https://github.com/Takazudo/zudo-led-block/pull/82) の承認、`order/2026-11-13/`の注文ファイルは旧identityに結び付く履歴です。新設計へ流用しません。今回の指示は設計方針の承認であり、発注や製造releaseではありません。現在の基板のレビュー用セットは `engineering/a7/jlc-package/review/2026-11-22/`（REVIEW_ONLY / NOT FOR ORDER、`package-sets.json` が現行を指す）です。アップロードは、この識別セットに対する試作ルートの承認と注文画面の確認の後だけです。
-
-実物の透過性、熱、電気動作、組立、治具接触、実機収まりは別の物理作業です。[#8](https://github.com/Takazudo/zudo-led-block/issues/8)、[#10](https://github.com/Takazudo/zudo-led-block/issues/10)、LED timing [#13](https://github.com/Takazudo/zudo-led-block/issues/13) の残存条件を維持します。A5は不変、A6 [#7](https://github.com/Takazudo/zudo-led-block/issues/7) / draft [PR #14](https://github.com/Takazudo/zudo-led-block/pull/14) は保留です。
-
-現在の証跡と再開手順は [継続記録](https://github.com/Takazudo/zudo-led-block/blob/main/engineering/a7/docs/continuation/continue-here.md)、[根拠索引](https://github.com/Takazudo/zudo-led-block/blob/main/engineering/a7/docs/continuation/evidence-index.md) を参照してください。
+A5 は不変の履歴資料です。A6 [#7](https://github.com/Takazudo/zudo-led-block/issues/7) / draft [PR #14](https://github.com/Takazudo/zudo-led-block/pull/14) は保留です。証跡は [継続記録](https://github.com/Takazudo/zudo-led-block/blob/main/engineering/a7/docs/continuation/continue-here.md) と [根拠索引](https://github.com/Takazudo/zudo-led-block/blob/main/engineering/a7/docs/continuation/evidence-index.md) にあります。

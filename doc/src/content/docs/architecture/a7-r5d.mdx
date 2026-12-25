@@ -1,0 +1,172 @@
+---
+title: "現行設計 A7-3HP-R5D"
+description: "左 LED・右 LED・制御の 3 枚で構成する 3HP の現行設計。電源経路、コネクタ、2 本の LED データ列、CV 経路、機構と未検証項目。"
+sidebar_position: 1.5
+---
+
+:::caution[発注は未承認、実機は未評価です]
+このページは KiCad の回路図・基板とデジタル機構モデルに基づく設計の説明です。製造リリースではなく、装着・熱・電気の合格を示すものでもありません。発注前の条件は [試作チェックリスト](/docs/project/order-checklist/) と [次の作業](/docs/project/next-actions/) にあります。
+:::
+
+**A7-3HP-R5D** が現在の設計です。Eurorack の電源は左 LED 基板の 5 ピンヘッダーから入り、独立した電源変換基板はありません。4 枚構成の [A5](./overview.mdx) は履歴として残しています。
+
+## システム構成
+
+```mermaid
+flowchart TB
+  BUS["Eurorack 電源<br/>16→10 IDC ケーブル"] --> LJ3["左 LED 基板 J3<br/>5P"]
+  LJ3 --> LAND["左基板のランド<br/>L+ / L0 / L−"]
+  LAND -- "3 芯・生の ±12 V と GND" --> CJ5["制御基板 J5<br/>3P"]
+  CJ5 --> CTRL["制御基板<br/>保護・5 V・3.3 V・MCU・CV"]
+  CTRL -- "J3 → 左 J1<br/>SH4: GND / VLED / 左右 DATA" --> LEFT["左 LED 基板<br/>4 LED"]
+  LEFT -- "左 J2 → 右 J1<br/>SH4" --> RIGHT["右 LED 基板<br/>4 LED"]
+  IN["CV IN"] <-- "受動 THRU" --> THRU["CV THRU"]
+  IN -- "検出枝" --> CTRL
+```
+
+| 基板 | 外形 (mm) | 層 | 工場実装 | 役割 |
+|---|---|---:|---:|---|
+| 左 LED `R5D-L` | 82.5 × 9.0、張出し部は幅 14.7 | 2 | 10 点 | 4 LED、外部電源の入口、制御基板への電源ランド。J3 は手はんだ |
+| 右 LED `R5D-R` | 82.5 × 9.0 | 2 | 10 点 | 4 LED。外部電源の端子なし |
+| 制御 | 87.4 × 16.2 | 4 | 58 点 | 電源の保護と変換、MCU、CV 入出力、モード設定。J5 は手はんだ |
+
+3 枚とも公称 **0.8 mm の硬質 FR-4** です。左右の LED 基板は別の設計で、入れ替えて使えません。1 台に各 1 枚を使います。
+
+![R5D の左 LED・右 LED・制御基板の配線投影図](/a7-preview/r5d-boards.svg)
+
+[配線投影図を原寸で開く](/a7-preview/r5d-boards.svg)。銅層を重ねた閲覧用の図です。
+
+出典: [R5D 電気 CAD](https://github.com/Takazudo/zudo-led-block/tree/main/engineering/a7/electronics/r5d)、[注文前レビュー](https://github.com/Takazudo/zudo-led-block/blob/main/engineering/a7/jlc-package/review/2026-12-02/README.md)。外形・層・部品は 3 枚の `.kicad_pcb` の値です。
+
+## 電源の経路
+
+外部電源は左 J3 からランドへ直接つながり、3 本の線で制御基板へ渡ります。左 LED 基板の上では変換も保護もしません。
+
+| 左 J3 のピン | 左基板のランド | 制御 J5 のピン | ネット |
+|---|---|---:|---|
+| 5 | TP1 / L+ | 1 | `+12V_RAW` |
+| 2・3・4 | TP2 / L0 | 2 | `GND` |
+| 1 (白線、IDC の赤ストライプ側) | TP3 / L− | 3 | `−12V_RAW` |
+
+制御基板に入った後の流れは次のとおりです。
+
+| 段 | 入力 → 出力 | 行先 |
+|---|---|---|
+| D1 (PMEG4010CEJ) | `+12V_RAW` → `+12V_PROT` | U2、U6 の正電源 |
+| D2 (PMEG4010CEJ) | `−12V_RAW` → `−12V_PROT` | U6 の負電源 |
+| U2 (AP63205) と L1 | `+12V_PROT` → `+5V` | U3、U4 |
+| U3 (TLV75533) | `+5V` → `+3V3` | MCU、U7、U5 の入力側 |
+| U4 (TPS2552-1) | `+5V` → `VLED` | 左右の LED、U5 の出力側。電流制限は R11 = 68 kΩ で設定 |
+
+**逆挿しと 1 ピッチずれは保護されていません。** 5P ヘッダーは反転すると ±12 V が入れ替わり、1 ピッチずれると電源と GND が接触します。後者は D1 / D2 より手前の短絡です。通電前に向き・導通・短絡を実物で確認します。
+
+GND は電源線の J5.2 と LED ケーブルの J3.1 の 2 経路でつながります。負荷時の電流の分担と電圧降下は未測定です。
+
+出典: [端子の契約](https://github.com/Takazudo/zudo-led-block/blob/main/engineering/a7/electronics/leaf-power-r5.json)、[電源の機構と境界](https://github.com/Takazudo/zudo-led-block/blob/main/engineering/a7/mechanical/leaf-power-r5.md)、制御基板の KiCad ネット。
+
+## コネクタとピン
+
+| 基板 | Ref | 部品 | ピン 1 から順に |
+|---|---|---|---|
+| 左 LED | J3 | PH-1X10RG(2) を 5 極に切断 | `−12V_RAW` / `GND` / `GND` / `GND` / `+12V_RAW` |
+| 制御 | J5 (裏面) | PH-1X10RG(2) を 3 極に切断 | `+12V_RAW` / `GND` / `−12V_RAW` |
+| 制御 | J3 | SM04B-SRSS-TB (SH4) | `GND` / `VLED` / `DATA_L` / `DATA_R` |
+| 左・右 LED | J1 | SM04B-SRSS-TB (SH4) | `GND` / `VLED` / `DATA_IN` / `DATA_OTHER` |
+| 左・右 LED | J2 | SM04B-SRSS-TB (SH4) | `GND` / `VLED` / `DATA_OTHER` / `DATA_IN` |
+| 制御 | J1 CV IN、J2 CV THRU | SOFNG PJ-324M | 1・2 = `GND`、4 = `CV_THRU`、3・5 = 未接続 |
+| 制御 | SW1 | HX MSK13C02 | 1 = `MODE_A`、2 = 未接続、3 = `GND`、4 = `MODE_B` |
+
+SH4 は 1:1 のストレートケーブルを 1 台に 2 本使います。接続は制御 J3 → 左 J1、左 J2 → 右 J1 です。右 J2 は開放します。
+
+PJ-324M の端子 4 を tip とする割り当ては **推定** です。供給元のシンボルは端子 5 を tip としていて一致しません。初号機で、ジャックを使うほかの試験より先に導通を確かめます。
+
+出典: 3 枚の `.kicad_pcb`、[ハーネス図](https://github.com/Takazudo/zudo-led-block/blob/main/engineering/a7/jlc-package/review/2026-12-02/harness.svg)、[試作チェックリスト](/docs/project/order-checklist/) の O0。
+
+## 左右の LED データ列
+
+LED は WS2812B-2020-V6 が左右に 4 個ずつ、計 8 個です。**左右は独立した 2 本のデータ列** で、8 個を 1 本につないだ列ではありません。
+
+| 列 | MCU | レベル変換 U5 → 直列抵抗 | 経路 |
+|---|---|---|---|
+| 左 | PA6 (12 番ピン) | `DATA_L_5V` → R14 330 Ω | 制御 J3.3 → 左 J1.3 → 左 D1 → D2 → D3 → D4 |
+| 右 | PA7 (13 番ピン) | `DATA_R_5V` → R15 330 Ω | 制御 J3.4 → 左 J1.4 → 左 J2.3 → 右 J1.3 → 右 D1 → D2 → D3 → D4 |
+
+右のデータは左基板を通り抜けるだけで、左の LED には入りません。左 D4 の出力も右へは渡しません。VLED と GND は左右で共通です。右基板は上下を反転して組むため、左は上から D1〜D4、右は下から D1〜D4 の順に並びます。
+
+出典: 左・右・制御の KiCad ネットと [R5D の座標変換](https://github.com/Takazudo/zudo-led-block/blob/main/engineering/a7/electronics/r5d/README.md)。
+
+## CV の経路
+
+CV IN と CV THRU は同じ `CV_THRU` ネットにつながる受動 THRU です。電源が入っていなくても IN と THRU は銅配線でつながっています。
+
+読み取りは次の順です。
+
+1. R1 / R2 (各 10 MΩ) で 2 分の 1 に分圧し、U6 (OPA197) で受けます。
+2. R3〜R6 (各 82 kΩ) で `VDD / 2 + CV / 8` に変換します。
+3. R7 (1 kΩ) と D3 (BAS70-04) を経て、U7 (TLV9001) で受けます。
+4. R24 (330 Ω) / R25 (1 kΩ) で分圧し、MCU の PA0 で読みます。
+
+```text
+VADC = (100 / 133) × (VDD / 2 + CV / 8)
+```
+
+これは抵抗値から求めた公称式です。校正とノイズは実機で測っていません。
+
+出典: 制御基板の KiCad ネットと抵抗値。
+
+## モードとファームウェア
+
+モードは制御基板の側面にある SW1 で、取り付け前に設定します。前面に操作部はありません。
+
+| SW1 の接点 | MODE_A / MODE_B | モード |
+|---|---|---|
+| 1–3 | 0 / 1 | ON |
+| 2–3 (端子 2 は未接続) | 1 / 1 | PROGRAM |
+| 3–4 | 1 / 0 | CV |
+
+**A7 専用のファームウェアはありません。** 動作の出典は [A5 のファームウェア](./firmware.mdx) (`engineering/a5/firmware/`) です。R5D の MCU のピン割り当てと CV 入力回路は、このソースの前提と一致します。モードごとの光り方・明るさの上限・故障時の動作は A5 のページを参照してください。
+
+R5D の基板への書込みと動作確認はしていません。LED のタイミングには、データシートとの不一致が [#13](https://github.com/Takazudo/zudo-led-block/issues/13) に残っています。12 月 2 日の注文前レビューのセットにファームウェアの指定はありません。
+
+出典: 制御基板の KiCad ネット、[A5 ファームウェアの README](https://github.com/Takazudo/zudo-led-block/blob/main/engineering/a5/firmware/README.md)、[A7 のスイッチの接点](https://github.com/Takazudo/zudo-led-block/blob/main/engineering/a7/electronics/README.md)。
+
+## 機構の配置
+
+座標は正面から見て X が右、Y が下、Z がラックの奥です。PMMA の裏面を Z = 0 とします。値はすべて公称のモデル寸法です。
+
+| 部分 | 配置 (mm) |
+|---|---|
+| 前面 | 3HP。幅 14.9、高さ 128.5、厚さ 2 の透明 PMMA。文字と CV IN / THRU の開口 |
+| 制御基板 | 前面に垂直。Y 24.0〜111.4、Z 0.2〜16.4。J5 は上側の延長部 |
+| 左 LED 基板 | X 6.6〜7.4、Y 22.5〜105.0、Z 19.4〜28.4。部品面は左向き |
+| 左基板の張出し | Y 56〜81 で Z 34.1 まで後方へ延長。J3 と 3 つのランドがある |
+| 右 LED 基板 | X 7.5〜8.3、Y と Z は左の本体と同じ。部品面は右向き |
+| 支持 | 上キャップ、下キャップ、着脱式の絶縁キー (PETG)。キーは左基板の直径 1.40 mm の非めっき穴に入る |
+
+**奥行きは 30 mm の目標を超えています。** 左 J3 が最も奥にあり、ケーブルを含めるとさらに長くなります。
+
+| PMMA 裏面からの条件 | モデルの Z (mm) | 目標との差 (mm) |
+|---|---:|---:|
+| J3 の裸ピンの先端 | 40.54 | +10.54 |
+| IDC の参考外装の後端 | 41.44 | +11.44 |
+| リボンを 10 mm 直出しした例 | 51.46 | +21.46 |
+
+試作に使うラックと許容奥行きは、オーナーが発注前に選びます ([#96](https://github.com/Takazudo/zudo-led-block/issues/96))。内部電源線の切断長は未確定です。旧版の電源ケーブルの長さは R5D に当てはまりません。
+
+[R5D の電源配置を図で見る](/a7-preview/leaf-power.html) · [組立手順と支持部品](https://github.com/Takazudo/zudo-led-block/blob/main/engineering/a7/mechanical/leaf-power-r5.md)
+
+出典: 上記の機構資料、[R5D の投影図の生成元](https://github.com/Takazudo/zudo-led-block/blob/main/scripts/a7_leaf_power.py)、[A7 の前面](https://github.com/Takazudo/zudo-led-block/tree/main/engineering/a7/front_panel)。
+
+## 確認済みの範囲と未検証の項目
+
+2026-12-02 の KiCad 10.0.8 の記録では、3 枚とも ERC・DRC・未接続・回路図との差が 0 です。対象の版は [A7 の現状](/docs/project/a7/) の SHA-256 で確認できます。これはデジタルデータの照合で、実物の合格ではありません。
+
+| 未検証の項目 | 追跡先 |
+|---|---|
+| 対象版の試作承認、注文画面での基板条件・部品の向き・数量 | [試作チェックリスト](/docs/project/order-checklist/) |
+| IDC の挿抜荷重、絶縁キーと支持の嵌合・保持、配線の曲げ、実装奥行き | [#8](https://github.com/Takazudo/zudo-led-block/issues/8) |
+| 電流、突入、電圧降下、逆挿し時の保護、発熱 | [#10](https://github.com/Takazudo/zudo-led-block/issues/10) |
+| 基材の透過と光の見え方、CV の校正とノイズ、ジャックの導通 | [#10](https://github.com/Takazudo/zudo-led-block/issues/10) |
+| 左右の LED 波形とタイミング | [#13](https://github.com/Takazudo/zudo-led-block/issues/13) |
+
+出典: [検証記録](https://github.com/Takazudo/zudo-led-block/blob/main/engineering/a7/electronics/r5d/connectivity.json)、[次の作業](/docs/project/next-actions/)。

@@ -361,7 +361,7 @@ def manifest_index():
 def page_downloads(data) -> str:
     index = manifest_index()
     sel = selection()
-    out = [frontmatter("ダウンロード", "A5 の公開用に選んだ資料・CAD・アートワーク。SHA-256 は provenance/seed-manifest.json と一致。", 5)]
+    out = [frontmatter("A5 ダウンロード", "A5 の公開用に選んだ資料・CAD・アートワーク。SHA-256 は provenance/seed-manifest.json と一致。", 5)]
     out.append(":::caution[製造用データではありません]\n"
                "STEP は干渉確認用の検討モデル、3MF (非公開) は PLA 設定の未スライス形状確認用です。"
                "いずれも製造・造形の適合を保証しません。\n:::\n")
