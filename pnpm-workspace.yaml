@@ -12,3 +12,5 @@ allowBuilds:
   workerd: true
 patchedDependencies:
   '@takazudo/zudo-circuit-doc@0.5.0': patches/@takazudo__zudo-circuit-doc@0.5.0.patch
+trustPolicyExclude:
+  - '@takazudo/*'
